@@ -24,10 +24,12 @@ dataset_dnmk/dataset_completo/
 dataset_dnmk/dataset_pulito/
 dataset_dnmk/archive/
 
-# === Output del training (rigenerabili) ===
-training/checkpoints/*/weights/
-training/checkpoints/*/sequences.npz
-training/checkpoints/*/last_epoch.json
-training/checkpoints/*/training_log.csv
-training/checkpoints/*/normalization_stats.json
+# === Output del training ===
+# Per default, escludi tutti i checkpoint (rigenerabili dal training)
+training/checkpoints/*
+# Eccezione: includi il 300s (modello di riferimento)
+!training/checkpoints/300s
+# Ma sequences.npz del 300s comunque escluso (>100MB, limite GitHub)
+training/checkpoints/300s/sequences.npz
+
 training/archive/

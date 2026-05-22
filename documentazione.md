@@ -88,6 +88,22 @@ python3 training/solo_training_locale/train_in_locale.py
 
 Pesi finali in `training/checkpoints/<CADENCE_SEC>s/weights/`. Tutto idempotente.
 
+### Scarica il dataset già pronto (opzionale)
+
+Per evitare la rigenerazione completa, il `dataset_pulito/` è disponibile sul
+Drive del team:
+
+➡️ [Drive — dataset_pulito](https://drive.google.com/drive/folders/13CB-a9pAqpm21MTyDUgA5IoqazkytKER)
+
+Scaricare ed estrarre dentro `dataset_dnmk/dataset_pulito/`. Il modello e la
+pipeline di training si aspettano questa struttura esatta:
+
+```
+dataset_dnmk/dataset_pulito/
+├── 30s/{training,validation}/
+└── {60..300}s/{training,validation}/
+```
+
 ---
 
 ## 4. Struttura del repository
