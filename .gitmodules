@@ -1,0 +1,3 @@
+[submodule "sar"]
+	path = sar
+	url = https://github.com/Polimi-Data-Scientists-PMDS/paper-industrial-activity.git
