@@ -667,6 +667,61 @@ class NormalApproximatePosterior(ConditionalNormalDistribution):
         mu, sigma = super().condition(*tensor_list, **kwargs)
         return mu + prior_mu, sigma
 
+# === [notebook: tabella corrente (v9)] ===
+def leggi_tabella_corrente(percorso):
+    """Tabella "corrente" salvata col modello v9 (tabella_corrente.npz). Per ogni livello di
+    caselle (0,02 / 0,05 / 0,1 gradi): chiavi casella-settore ordinate, giro medio dello
+    spostamento e giro medio della COG (radianti, gia' attenuati con n / (n + 10)). Le chiavi:
+    ((floor(lat / passo) + 100000) * 1000000 + floor(lon / passo) + 100000) * settori + settore,
+    settore = floor(COG / (360 / settori)). Esempio: nave diretta a 40 gradi in una casella dove
+    le navi dirette fra 33,75 e 45 gradi girano in media di -8 gradi per passo."""
+    z = np.load(percorso)
+    passi = z["passi"].tolist()
+    return {"S": int(z["S"]), "parametri": json.loads(str(z["parametri"])),
+            "livelli": [(float(p), z[f"chiavi_{i}"], z[f"delta_{i}"], z[f"delta_cog_{i}"])
+                        for i, p in enumerate(passi)]}
+
+
+def salva_tabella_corrente(tab, percorso):
+    """Scrive la tabella nel formato di leggi_tabella_corrente (npz, accanto ai pesi del modello)."""
+    arr = {"S": np.array(tab["S"]), "passi": np.array([lv[0] for lv in tab["livelli"]]),
+           "parametri": np.array(json.dumps(tab["parametri"]))}
+    for i, (_, k, d, dc) in enumerate(tab["livelli"]):
+        arr[f"chiavi_{i}"], arr[f"delta_{i}"], arr[f"delta_cog_{i}"] = k, d, dc
+    np.savez(percorso, **arr)
+
+
+class _TabellaCorrente:
+    """Costanti TF della tabella (contenitore semplice: Keras non lo traccia)."""
+
+    def __init__(self, tab):
+        self.S = int(tab["S"])
+        self.livelli = [(float(p), tf.constant(k, tf.int64), tf.constant(d, tf.float32), tf.constant(dc, tf.float32))
+                        for p, k, d, dc in tab["livelli"]]
+        self.sog_giro = tuple(float(v) for v in tab["parametri"].get("sog_giro", (1.0, 2.0)))
+
+    def giri(self, lat, lon, cog):
+        """(giro dello spostamento, giro della COG) della casella piu' fine trovata, 0 se nessuna."""
+        S = self.S
+        due_pi = 2.0 * math.pi
+        sett = tf.math.floormod(tf.cast(tf.floor(tf.math.floormod(cog, due_pi) / (due_pi / S)), tf.int64), S)
+        d = tf.zeros_like(lat)
+        dc = tf.zeros_like(lat)
+        fatto = tf.zeros_like(lat, dtype=tf.bool)
+        for passo, chiavi, delta, delta_cog in self.livelli:
+            if chiavi.shape[0] == 0:
+                continue
+            iy = tf.cast(tf.floor(lat / passo), tf.int64) + 100000
+            ix = tf.cast(tf.floor(lon / passo), tf.int64) + 100000
+            k = (iy * 1000000 + ix) * S + sett
+            j = tf.minimum(tf.searchsorted(chiavi, k, out_type=tf.int64), chiavi.shape[0] - 1)
+            trov = tf.logical_and(tf.equal(tf.gather(chiavi, j), k), tf.logical_not(fatto))
+            d = tf.where(trov, tf.gather(delta, j), d)
+            dc = tf.where(trov, tf.gather(delta_cog, j), dc)
+            fatto = tf.logical_or(fatto, trov)
+        return d, dc
+
+
 # === [notebook: VRNNCell] ===
 class VRNNCell(tf.keras.layers.Layer):
     def __init__(self, data_size, latent_size, rnn_hidden_size=None,
@@ -674,7 +729,8 @@ class VRNNCell(tf.keras.layers.Layer):
                  encoded_latent_size=None, sigma_min=1e-4, raw_sigma_bias=0.25,
                  generative_distribution="normal", generative_bias_init=0.0,
                  random_seed=None, generative_sigma_min=None, base_generativa=None,
-                 base_stats=None, feature_order=None, name="vrnn_cell", **kwargs):
+                 base_stats=None, feature_order=None, tabella_corrente=None, fiducia_corrente=False,
+                 fiducia_previsione=None, name="vrnn_cell", **kwargs):
         super().__init__(name=name, **kwargs)
         self.data_size = data_size
         # v4/v5: media di base del generativo (media_base, generativa). None: come v1-v3
@@ -689,6 +745,27 @@ class VRNNCell(tf.keras.layers.Layer):
             self.base_indici = {f: fo.index(f) for f in fo}
             self.base_media = tf.constant([base_stats[f]["mean"] for f in fo], tf.float32)
             self.base_std = tf.constant([max(base_stats[f]["std"], 1e-8) for f in fo], tf.float32)
+        # v9: la base gira come le navi passate nella stessa casella con la stessa direzione
+        # (tabella "corrente", leggi_tabella_corrente). v9c: la rete decide punto per punto quanto
+        # fidarsi della tabella (fiducia_corrente); in previsione la fiducia e' fissa
+        # (fiducia_previsione, 1 = segue la tabella per intero). Vedi media_base_corrente e generativa.
+        self.fiducia_previsione = None if fiducia_previsione is None else float(fiducia_previsione)
+        object.__setattr__(self, "_corrente", None)      # costanti: Keras non le deve tracciare
+        if tabella_corrente is not None:
+            if base_generativa is None or not {"Latitude", "Longitude"} <= set(self.base_indici):
+                raise ValueError("la base corrente serve con base_generativa e con Latitude e Longitude")
+            object.__setattr__(self, "_corrente", _TabellaCorrente(tabella_corrente))
+        self.usa_fiducia = bool(fiducia_corrente)
+        if self.usa_fiducia:
+            if tabella_corrente is None:
+                raise ValueError("fiducia_corrente senza tabella_corrente")
+            M = np.zeros((2, self.data_size), np.float32)
+            for f in ("Latitude", "Longitude", "dN", "dE"):     # primo numero: posizione e spostamento
+                M[0, self.base_indici[f]] = 1.0
+            for f in ("COG_sin", "COG_cos"):                      # secondo: la COG
+                M[1, self.base_indici[f]] = 1.0
+            object.__setattr__(self, "_fid_M", tf.constant(M))
+            object.__setattr__(self, "_fid_resto", tf.constant((1.0 - M.sum(0))[None, :]))
         self.latent_size = latent_size
         self.rnn_hidden_size = rnn_hidden_size or latent_size
         self.fcnet_hidden_sizes = fcnet_hidden_sizes or [latent_size]
@@ -710,6 +787,10 @@ class VRNNCell(tf.keras.layers.Layer):
             self.generative = ConditionalNormalDistribution(self.data_size, self.fcnet_hidden_sizes, gen_sigma_min, raw_sigma_bias, name="generative")
 
         self.rnn_cell = tf.keras.layers.LSTMCell(self.rnn_hidden_size)
+        if self.usa_fiducia:
+            # a zero: fiducia 1 dappertutto, cioe' la v9 senza fiducia
+            self.fiducia = tf.keras.layers.Dense(2, kernel_initializer="zeros", bias_initializer="zeros",
+                                                 name="fiducia_corrente")
 
     def get_initial_state(self, batch_size, dtype=tf.float32):
         h0 = tf.zeros([batch_size, self.rnn_hidden_size], dtype=dtype)
@@ -740,23 +821,74 @@ class VRNNCell(tf.keras.layers.Layer):
             colonne[i["Longitude"]] = raw[:, i["Longitude"]] + de / (m_grado * tf.cos(lat * (math.pi / 180.0)))
         return (tf.stack(colonne, axis=-1) - self.base_media) / self.base_std
 
-    def generativa(self, latent_encoded, rnn_out, x_prev, x_t=None):
+    def media_base_corrente(self, x_prev, dt=None):
+        """v9: come media_base, ma la nave segue la "corrente" delle rotte: lo spostamento va lungo
+        COG + giro medio dello spostamento della tabella e la COG nuova e' COG + giro medio della
+        COG. I giri valgono solo per le navi in movimento: peso 0 sotto sog_giro[0] nodi, 1 sopra
+        sog_giro[1], in mezzo lineare (sotto 0,5 nodi la COG AIS e' spesso il valore vecchio
+        ripetuto). Con giri zero e' esattamente media_base. Esempio: nave a 10 nodi diretta a 40
+        gradi, giro medio della casella -8 gradi: il punto nuovo va 1543 m lungo 32 gradi."""
+        i = self.base_indici
+        raw = x_prev * self.base_std + self.base_media
+        tempo = raw[:, i["delta_t"]] if dt is None else dt
+        d = tf.maximum(raw[:, i["SOG"]], 0.0) * NODO_MS * tf.maximum(tempo, 0.0)
+        s, c = raw[:, i["COG_sin"]], raw[:, i["COG_cos"]]
+        lat, lon = raw[:, i["Latitude"]], raw[:, i["Longitude"]]
+        cog = tf.atan2(s, c)
+        d_sp, d_cog = self._corrente.giri(lat, lon, cog)
+        a, b = self._corrente.sog_giro
+        w = tf.clip_by_value((raw[:, i["SOG"]] - a) / (b - a), 0.0, 1.0)
+        rotta = cog + w * d_sp
+        cog_nuova = cog + w * d_cog
+        # come media_base (dn = d * COG_cos): la lunghezza del vettore COG resta, quindi in
+        # previsione una COG incerta (vettore corto) accorcia il passo
+        modulo = tf.sqrt(s * s + c * c)
+        dn, de = d * modulo * tf.cos(rotta), d * modulo * tf.sin(rotta)
+        colonne = tf.unstack(raw, num=self.data_size, axis=-1)
+        colonne[i["dN"]], colonne[i["dE"]] = dn, de
+        colonne[i["COG_sin"]], colonne[i["COG_cos"]] = modulo * tf.sin(cog_nuova), modulo * tf.cos(cog_nuova)
+        m_grado = math.pi / 180.0 * EARTH_RADIUS_M
+        colonne[i["Latitude"]] = lat + dn / m_grado
+        colonne[i["Longitude"]] = lon + de / (m_grado * tf.cos(lat * (math.pi / 180.0)))
+        return (tf.stack(colonne, axis=-1) - self.base_media) / self.base_std
+
+    def _base(self, x_prev, dt, a):
+        """Base del generativo: media_base (v4/v5), media_base_corrente (v9) o, nella v9c,
+        base v5 + a * (base corrente - base v5) con a (B, 2): un numero per posizione e
+        spostamento, uno per la COG (0 = va dritta, 1 = segue la tabella)."""
+        if self._corrente is None:
+            return self.media_base(x_prev, dt)
+        b1 = self.media_base_corrente(x_prev, dt)
+        if a is None:
+            return b1
+        b0 = self.media_base(x_prev, dt)
+        return b0 + (tf.matmul(a, self._fid_M) + self._fid_resto) * (b1 - b0)
+
+    def generativa(self, latent_encoded, rnn_out, x_prev, x_t=None, fiducia=None):
         """Distribuzione del punto nuovo con la base del modello (nessuna per v1-v3).
         v5 ("dritta_tempo"): la base usa il tempo vero del punto nuovo, che e' noto quando il
         punto arriva (colonna delta_t di x_t; delle altre colonne di x_t non si usa niente). Il
         delta_t stesso resta previsto senza saperlo. In previsione (x_t None) si usa il delta_t
         previsto dal modello. Esempio: punto prima a 10 nodi verso est, ping nuovo dopo 360 s
-        invece di 300: la base mette il punto 1852 m piu' a est invece di 1543."""
+        invece di 300: la base mette il punto 1852 m piu' a est invece di 1543.
+        v9c: fiducia None = quella appresa dalla rete (punteggi, training); un numero = fissa,
+        per le previsioni (chi prevede passa self.fiducia_previsione)."""
+        a = None
+        if self.usa_fiducia:
+            if fiducia is None:
+                a = 1.0 + self.fiducia(tf.concat([latent_encoded, rnn_out], axis=-1))
+            else:
+                a = tf.zeros_like(rnn_out[:, :2]) + float(fiducia)
         if self.tipo_base != "dritta_tempo":
-            return self.generative(latent_encoded, rnn_out, base=self.media_base(x_prev))
+            return self.generative(latent_encoded, rnn_out, base=self._base(x_prev, None, a))
         j = self.base_indici["delta_t"]
         if x_t is None:
-            prima = self.generative(latent_encoded, rnn_out, base=self.media_base(x_prev))
+            prima = self.generative(latent_encoded, rnn_out, base=self._base(x_prev, None, a))
             norm = prima.mean()[:, j]
         else:
             norm = x_t[:, j]
         dt = norm * self.base_std[j] + self.base_media[j]
-        return self.generative(latent_encoded, rnn_out, base=self.media_base(x_prev, dt))
+        return self.generative(latent_encoded, rnn_out, base=self._base(x_prev, dt, a))
 
     def call(self, inputs, state, training=False, return_value=None):
         x_prev, x_target, mask = inputs
@@ -811,7 +943,7 @@ class VRNNCell(tf.keras.layers.Layer):
         latent_dist_prior    = self.prior(rnn_out)
         latent_state_prior   = latent_dist_prior.sample(seed=self.random_seed)
         latent_prior_encoded = self.latent_feat_extractor(latent_state_prior)
-        generative_dist = self.generativa(latent_prior_encoded, rnn_out, x_prev)
+        generative_dist = self.generativa(latent_prior_encoded, rnn_out, x_prev, fiducia=self.fiducia_previsione)
         sample = generative_dist.sample(seed=self.random_seed)
         aux    = generative_dist.mean()
         return sample, aux, ([new_h, new_c], latent_prior_encoded)
@@ -1013,9 +1145,15 @@ def load_model_config(checkpoint_dir):
     return dict(CONFIG_V1)
 
 
-def build_model_from_config(conf, weights_path=None, random_seed=None):
+def build_model_from_config(conf, weights_path=None, random_seed=None, tabella_corrente=None):
     """Costruisce il VRNN dalla configurazione, crea le variabili con un forward pass
-    finto (model.build non basta con il tf.while_loop) e carica i pesi se dati."""
+    finto (model.build non basta con il tf.while_loop) e carica i pesi se dati.
+    v9/v9c (conf["base_corrente"]): serve la tabella salvata col modello
+    (leggi_tabella_corrente(cartella / conf["base_corrente"]["file"]); carica_modello lo fa da sola)."""
+    corrente = conf.get("base_corrente")
+    if corrente and tabella_corrente is None:
+        raise ValueError(f"modello con base corrente: passa tabella_corrente (file {corrente['file']} "
+                         "nella cartella del checkpoint)")
     cell = VRNNCell(
         data_size=conf["data_dim"], latent_size=conf["latent_size"],
         generative_distribution=conf["generative_class"],
@@ -1029,6 +1167,9 @@ def build_model_from_config(conf, weights_path=None, random_seed=None):
         base_generativa=conf.get("base_generativa"),      # v1-v3: assente -> None
         base_stats=conf.get("base_stats"),
         feature_order=conf.get("feature_order"),
+        tabella_corrente=tabella_corrente if corrente else None,
+        fiducia_corrente=bool(corrente and corrente.get("fiducia")),
+        fiducia_previsione=corrente.get("fiducia_previsione") if corrente else None,
     )
     model = VRNN(cell)
     model(np.zeros((1, conf["seq_len"], conf["data_dim"]), dtype=np.float32), training=False)

@@ -7,6 +7,12 @@ Schema (come in inferenza_locale.rileva_anomalie_traccia, cioe' GeoTrackNet):
 In piu' (F7b) un punto e' anomalo anche da solo se il suo punteggio sta sotto la soglia
 "estrema" (quantile molto basso di tutti i punteggi normali): serve per le anomalie di un
 punto solo, come un salto di posizione, che l'a contrario per costruzione non vede.
+Con il punteggio a orizzonte (inferenza_locale.ORIZZONTE_MINUTI, modelli con Lat/Lon/dN/dE) si
+prova anche il rilevamento completo di oggi: a contrario, oppure punto estremo che non arriva
+dopo un buco nel segnale (delta_t > BUCO_SEGNALE_S), oppure punto "fuori rotta" (punteggio a
+orizzonte sotto la sua soglia, solo se all'origine la nave andava almeno a SOG_CANCELLO_ORIZZONTE
+nodi). Esempio: una nave a 10 nodi che comincia a girare in tondo; passo per passo ogni punto del
+giro sembra normale, ma 30 minuti dopo e' a chilometri da dove il modello la aspettava.
 
 Dati: blocchi di validazione (navi mai viste in training).
   - soglie calcolate sui primi 4 blocchi (marzo, maggio, luglio, settembre);
@@ -167,6 +173,33 @@ def sospetti(inf, model, conf, stats, raw8, mask, soglie, fo8, args):
     return S, s, S & ~fermi(inf, raw8, fo8)
 
 
+def fuori_rotta(inf, model, conf, stats, raw8, mask, so, fo8):
+    """(F, V): F (N, T) punti fuori rotta, V (N, T) punti valutati, come in rileva_anomalie_traccia:
+    il punto t ha il punteggio a orizzonte dell'origine t - H, se l'origine non e' fra i primi passi
+    (so["origine_min"]) e se li' la SOG dichiarata e' almeno so["sog_cancello"] nodi."""
+    fo = list(conf["feature_order"])
+    x = inf.normalize_sequences(raw8[..., [fo8.index(f) for f in fo]], stats, fo)
+    H, T = so["passi"], raw8.shape[1]
+    orig = np.arange(so["origine_min"], T - H)
+    P = inf.punteggi_orizzonte(model, conf, stats, x, mask, np.broadcast_to(orig, (len(x), len(orig))),
+                               so["traiettorie"], so["minuti"])
+    V = np.zeros(mask.shape, dtype=bool)
+    F = np.zeros(mask.shape, dtype=bool)
+    V[:, orig + H] = np.isfinite(P) & (raw8[:, orig, fo8.index("SOG")] >= so["sog_cancello"])
+    with np.errstate(invalid="ignore"):
+        F[:, orig + H] = V[:, orig + H] & (P < so["soglia"])
+    return F, V
+
+
+def buchi(inf, raw8, fo8):
+    """(N, T) punti che arrivano dopo un buco nel segnale (delta_t > inf.BUCO_SEGNALE_S secondi): un loro
+    punteggio estremo non e' un'anomalia (buco_segnale in rileva_anomalie_traccia)."""
+    soglia = getattr(inf, "BUCO_SEGNALE_S", None)
+    if soglia is None:
+        return np.zeros(raw8.shape[:2], dtype=bool)
+    return raw8[..., fo8.index("delta_t")] > soglia
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cadenza", type=int, default=300)
@@ -178,6 +211,8 @@ def main():
     ap.add_argument("--max-normali", type=int, default=5000, help="sequenze non ormeggiate qualsiasi per i falsi allarmi")
     ap.add_argument("--campioni", type=int, default=16)
     ap.add_argument("--batch", type=int, default=256)
+    ap.add_argument("--orizzonte-traiettorie", type=int, default=None,
+                    help="traiettorie del punteggio a orizzonte (default inferenza_locale.ORIZZONTE_TRAIETTORIE)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default=str(REPO / "valutazione" / "risultati"))
     args = ap.parse_args()
@@ -290,6 +325,37 @@ def main():
                 "falsi_allarmi_normali": {g: float((A_norm[sel] | estremi((S_norm[sel], s_norm[sel]), t)).any(1).mean())
                                           for g, sel in g_norm.items()}}
             for q, t in t_estr.items()}}
+        # rilevamento completo di oggi (rileva_anomalie_traccia): a contrario, oppure punto estremo che non arriva
+        # dopo un buco nel segnale, oppure punto fuori rotta (punteggio a orizzonte, con il cancello sulla SOG)
+        if getattr(inf, "ORIZZONTE_MINUTI", None) and all(k in fo for k in inf.FEATURE_ORIZZONTE):
+            so = inf.soglia_orizzonte(model, conf, stats, x, mask[i_cal],
+                                      traiettorie=args.orizzonte_traiettorie or inf.ORIZZONTE_TRAIETTORIE)
+            F = {a: fuori_rotta(inf, model, conf, stats, serie[a], m_pieni, so, fo8) for a in ANOMALIE}
+            F_norm = fuori_rotta(inf, model, conf, stats, raw8[i_norm], mask[i_norm], so, fo8)
+            F_cal = fuori_rotta(inf, model, conf, stats, serie_cal, np.ones((len(serie_cal), T), np.float32), so, fo8)
+            B = {a: buchi(inf, serie[a], fo8) for a in ANOMALIE}
+            B_norm, B_cal = buchi(inf, raw8[i_norm], fo8), buchi(inf, serie_cal, fo8)
+
+            def completo(A_, Ss, F_, B_, t):
+                return A_ | (estremi(Ss, t) & ~B_) | F_
+
+            r["orizzonte"] = dict(so, **{
+                "punti_valutati": {a: float(F[a][1][:, INIZIO:].mean()) for a in ANOMALIE},
+                "solo_fuori_rotta": {
+                    "rilevate": {a: float(F[a][0][:, INIZIO:].any(1).mean()) for a in ANOMALIE},
+                    "falsi_allarmi_calibrazione": float(F_cal[0].any(1).mean()),
+                    "falsi_allarmi_normali": {g: float(F_norm[0][sel].any(1).mean()) for g, sel in g_norm.items()}},
+                "per_quantile_estremo": {
+                    q: {"rilevate": {a: float(completo(A[a], S[a], F[a][0], B[a], t)[:, INIZIO:].any(1).mean())
+                                     for a in ANOMALIE},
+                        "falsi_allarmi_calibrazione": float(completo(A_cal, (S_cal, s_cal), F_cal[0], B_cal, t)
+                                                            .any(1).mean()),
+                        "falsi_allarmi_normali": {
+                            g: float(completo(A_norm[sel], (S_norm[sel], s_norm[sel]), F_norm[0][sel], B_norm[sel], t)
+                                     .any(1).mean()) for g, sel in g_norm.items()},
+                        "normali_con_estremi_dopo_un_buco": float((estremi((S_norm, s_norm), t) & B_norm)
+                                                                  .any(1).mean())}
+                    for q, t in t_estr.items()}})
         for a in ANOMALIE:
             r["quota_punti_sospetti"][a] = float(S[a][0][:, INIZIO:].mean())
             r["rilevate"][a] = {f"{eps:g}": float(contrario_matrice(inf, S[a][2], eps)[:, INIZIO:].any(1).mean())
@@ -333,6 +399,28 @@ def main():
                                                    for d in c["per_quantile_estremo"].values()))
         print(f"  calibrazione         " + " ".join(f"{d['falsi_allarmi_calibrazione']:8.1%}"
                                                    for d in c["per_quantile_estremo"].values()))
+        if "orizzonte" in r:
+            o = r["orizzonte"]
+            sf = o["solo_fuori_rotta"]
+            print(f"fuori rotta (orizzonte {o['minuti']} min = {o['passi']} passi, {o['traiettorie']} traiettorie, "
+                  f"cancello SOG >= {o['sog_cancello']:g} nodi, soglia {o['soglia']:.2f} = quantile {o['quantile']:g} "
+                  f"di {o['n_punti']} punti di calibrazione), da solo:")
+            print("  " + "  ".join(f"{a} {sf['rilevate'][a]:.1%}" for a in ANOMALIE)
+                  + "   | normali " + "  ".join(f"{g} {v:.1%}" for g, v in sf["falsi_allarmi_normali"].items())
+                  + f"  calibrazione {sf['falsi_allarmi_calibrazione']:.1%}")
+            print("  punti valutati dal punto {}: ".format(INIZIO)
+                  + "  ".join(f"{a} {o['punti_valutati'][a]:.0%}" for a in ANOMALIE))
+            print("rilevamento completo di oggi: a contrario oppure punto estremo (non dopo un buco nel segnale) "
+                  "oppure fuori rotta, per quantile")
+            pq = o["per_quantile_estremo"]
+            print(f"  {'anomalia':20s} " + " ".join(f"{q:>8s}" for q in pq))
+            for a in ANOMALIE:
+                print(f"  {a:20s} " + " ".join(f"{d['rilevate'][a]:8.1%}" for d in pq.values()))
+            for g in g_norm:
+                print(f"  normali {g:12s} " + " ".join(f"{d['falsi_allarmi_normali'][g]:8.1%}" for d in pq.values()))
+            print(f"  calibrazione         " + " ".join(f"{d['falsi_allarmi_calibrazione']:8.1%}" for d in pq.values()))
+            print(f"  estremi dopo un buco " + " ".join(f"{d['normali_con_estremi_dopo_un_buco']:8.1%}"
+                                                      for d in pq.values()) + "   (normali, non contati)")
 
     ris["secondi"] = round(time.time() - t0, 1)
     with open(out_dir / "test_anomalie.json", "w") as f:
