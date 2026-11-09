@@ -396,9 +396,9 @@ class TestNotebookV9c(unittest.TestCase):
         if not modelli:
             self.skipTest("checkpoint v5 e v9c non presenti")
         esegui = tm.ESEGUI_NOTEBOOK.replace(
-            '    ris["impronte"][nome] = impronta(model, conf["data_dim"]).tolist()\n',
-            '    ris["impronte"][nome] = impronta(model, conf["data_dim"]).tolist()\n'
-            '    ris.setdefault("base", {})[nome] = impronta_base(model, conf["data_dim"]).tolist()\n')
+            '    ris["impronte"][nome] = impronta(model, ns["larghezza_ingresso"](conf)).tolist()\n',
+            '    ris["impronte"][nome] = impronta(model, ns["larghezza_ingresso"](conf)).tolist()\n'
+            '    ris.setdefault("base", {})[nome] = impronta_base(model, ns["larghezza_ingresso"](conf)).tolist()\n')
         self.assertNotEqual(esegui, tm.ESEGUI_NOTEBOOK)
         env = dict(os.environ, TF_USE_LEGACY_KERAS="1", TF_CPP_MIN_LOG_LEVEL="3")
         tmp = tempfile.mkdtemp()

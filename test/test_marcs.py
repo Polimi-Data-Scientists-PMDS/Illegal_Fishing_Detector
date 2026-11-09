@@ -902,13 +902,17 @@ def costanti(sources, nomi):
     return out
 
 
+# i file da cui genera_notebook.py prende i blocchi del notebook
 SCRIPT = [open(REPO / "training" / "solo_training_locale" / f, encoding="utf-8").read()
-          for f in ("train_in_locale.py", "inferenza_locale.py")]
+          for f in ("dati.py", "tabella_corrente.py", "modello.py", "allenamento.py", "train_in_locale.py",
+                    "inferenza_locale.py")]
 COSTANTI = ["MODEL_TAG", "MAX_DELTA_T_SECONDS", "MOORED_RADIUS_M", "MOORED_SOG_MAX", "EARTH_RADIUS_M",
             "FEATURE_ORDER", "FEATURE_ORDER_V1", "SIGMA_FLOOR_PHYS", "CONFIG_V1", "PASSI_RISCALDAMENTO",
             "QUANTILE_SOSPETTO", "CELLA_GRADI", "MIN_PUNTI_CELLA", "CONTRARIO_EPSILON", "MAX_SEQUENCE_LENGTH",
             "CADENCE_SEC", "V_MAX_IMPLICITA_NODI", "NODO_MS", "FINESTRE_SCORREVOLI",
-            "STORIA_MIN_SOGLIE"]
+            "STORIA_MIN_SOGLIE", "VARIANTI", "CATEGORIE", "GRUPPI_NAVE", "GRUPPO_DI_CATEGORIA",
+            "NOMI_COLONNE_NAVE", "LUNGHEZZA_MAX_M", "CATEGORIA_DI", "TIPI_VUOTI", "PARAMETRI_TABELLA",
+            "GRUPPI_CHIAVE"]
 
 # Eseguito in un processo a parte con TF_USE_LEGACY_KERAS=1 (come su Colab): le celle del
 # notebook che definiscono funzioni e configurazione, poi un'impronta deterministica del modello.
@@ -940,9 +944,7 @@ try:                                   # su Colab seaborn c'e'; in locale basta 
 except ImportError:
     sys.modules["seaborn"] = types.SimpleNamespace(set_style=lambda *a, **k: None)
 nb = json.load(open(sys.argv[1], encoding="utf-8"))
-salta = ["!pip install", "last_epoch_file = os.path.join", "for nome, cartella in",
-         "Sequenze e statistiche gia' presenti", "model_conf = model_config_dict(cfg",
-         "build_model_from_config(model_conf", "state = train_from_npy(", "carica_modello(CHECKPOINT_DIR"]
+salta = ["!pip install", "stato = main(", "carica_modello(CHECKPOINT_DIR"]
 ns = {"__name__": "__notebook__"}
 tmp = tempfile.mkdtemp()
 eseguite = 0
@@ -959,12 +961,13 @@ for c in nb["cells"]:
 ris = {"eseguite": eseguite, "keras": ns["tf"].keras.__name__, "impronte": {}}
 for nome, cartella, pesi in json.loads(sys.argv[2]):
     model, conf, stats = ns["carica_modello"](cartella, pesi)
-    ris["impronte"][nome] = impronta(model, conf["data_dim"]).tolist()
+    ris["impronte"][nome] = impronta(model, ns["larghezza_ingresso"](conf)).tolist()
     model.save_weights(os.path.join(sys.argv[3], nome + ".weights.h5"))      # formato tf_keras
     # le funzioni di inferenza del notebook girano
     fin = ns["finestre_da_traccia"](ns["pd"].DataFrame({
         "MMSI": 1, "Timestamp": ns["pd"].date_range("2024-03-20", periods=40, freq="300s"),
-        "Latitude": np.linspace(55.5, 55.6, 40), "Longitude": 11.0, "SOG": 10.0, "COG": 0.0}), conf, stats)
+        "Latitude": np.linspace(55.5, 55.6, 40), "Longitude": 11.0, "SOG": 10.0, "COG": 0.0}), conf, stats,
+        ns["colonne_nave_da_ais"]("Fishing", 24.0))
     o = ns["punteggi_a_lotti"](model, fin["x"], fin["mask"], 4)
     assert o["elbo"].shape == (2, 31), o["elbo"].shape
 print("RISULTATO " + json.dumps(ris))
@@ -1010,6 +1013,10 @@ class TestNotebook(unittest.TestCase):
             modelli.append(["v2", str(V2_DIR), "best"])
         if (V3_DIR / "weights" / "weights_best.weights.h5").exists():
             modelli.append(["v3", str(V3_DIR), "best"])
+        for nome in ("v9c_36", "v10c"):           # con la tabella corrente e la fiducia; con il tipo di nave
+            cartella = REPO / "training" / "checkpoints" / f"300s_{nome}"
+            if (cartella / "weights" / "weights_best.weights.h5").exists():
+                modelli.append([nome, str(cartella), "best"])
         if not modelli:
             self.skipTest("nessun checkpoint")
         env = dict(os.environ, TF_USE_LEGACY_KERAS="1", TF_CPP_MIN_LOG_LEVEL="3")
@@ -1024,13 +1031,14 @@ class TestNotebook(unittest.TestCase):
         exec(IMPRONTA, ns)
         for nome, cartella, pesi in modelli:
             model, conf, _ = inf.carica_modello(cartella, pesi)
-            locale = ns["impronta"](model, conf["data_dim"])
+            D = til.larghezza_ingresso(conf)
+            locale = ns["impronta"](model, D)
             with self.subTest(modello=nome, verso="pesi locali (Keras 3) caricati su Colab (tf_keras)"):
                 self.assertTrue(np.allclose(np.array(ris["impronte"][nome]), locale, rtol=1e-4, atol=1e-5))
             with self.subTest(modello=nome, verso="pesi salvati su Colab (tf_keras) caricati in locale"):
-                m2 = til.build_model_from_config(conf)
+                m2 = til.build_model_from_config(conf, tabella_corrente=model.cell._corrente)
                 inf.carica_pesi(m2, os.path.join(tmp, nome + ".weights.h5"))
-                self.assertTrue(np.allclose(ns["impronta"](m2, conf["data_dim"]), locale, rtol=1e-6, atol=1e-6))
+                self.assertTrue(np.allclose(ns["impronta"](m2, D), locale, rtol=1e-6, atol=1e-6))
 
 
 if __name__ == "__main__":

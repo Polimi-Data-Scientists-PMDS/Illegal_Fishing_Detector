@@ -14,7 +14,7 @@ Filtri: tipo di trasponditore (Class A/B), SOG fra 0 e --sog-max, COG valido, po
 dentro l'area danese, decimazione a --intervallo secondi, poi (v3) i salti impossibili:
 un punto in cui la nave, per arrivarci e ripartire, avrebbe dovuto superare --v-max nodi
 (es. da Skagen allo Stretto di Dover e ritorno in 10 minuti) si toglie. Stessa funzione
-del training (train_in_locale.punti_impossibili). Infine le navi con meno di
+del training (training/solo_training_locale/dati.py, punti_impossibili). Infine le navi con meno di
 --min-punti punti nel giorno escono.
 
 Uso (dalla radice del repo):

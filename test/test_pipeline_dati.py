@@ -34,7 +34,7 @@ import download_ais   # noqa: E402
 import merge_ais      # noqa: E402
 import resample       # noqa: E402
 
-TRAIN = REPO / "training" / "solo_training_locale" / "train_in_locale.py"
+TRAIN = REPO / "training" / "solo_training_locale" / "dati.py"  # filtro e costanti del training stanno in dati.py
 NB_DATASET = REPO / "dataset_dnmk" / "colab" / "MARCS_dataset_colab.ipynb"
 NODO_MS = 1852.0 / 3600.0
 M_PER_GRADO = np.pi / 180 * 6_371_000.0
@@ -90,7 +90,7 @@ class TestStesseFunzioni(unittest.TestCase):
         tr = definizioni([Path(TRAIN).read_text(encoding="utf-8")])
         for nome in self.FILTRO:
             with self.subTest(funzione=nome):
-                self.assertEqual(cl[nome], tr[nome], f"{nome} diversa fra clean_ais.py e train_in_locale.py")
+                self.assertEqual(cl[nome], tr[nome], f"{nome} diversa fra clean_ais.py e dati.py (training)")
 
     def test_costanti_uguali_al_training(self):
         nomi = ["V_MAX_IMPLICITA_NODI", "EARTH_RADIUS_M", "NODO_MS"]
