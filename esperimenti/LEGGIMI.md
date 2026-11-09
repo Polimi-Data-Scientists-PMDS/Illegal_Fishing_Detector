@@ -6,6 +6,11 @@ Gli script delle prove e i loro risultati, tenuti nel branch per poter rifare og
 - `campi_grezzi.py`: legge un file giornaliero grezzo della DMA e dice quali colonne ci sono e quanto sono piene (§10.14). Risultati in `risultati/campi_2025-01-22.json` e `risultati/navi_2025-01-22.csv`.
 - `colonne_extra.py`: scarica i 66 giorni dei 6 blocchi e attacca ai nostri punti a 300 s stato di navigazione, ROT, prua, pescaggio e destinazione, più una tabella per nave (tipo, classe, lunghezza, larghezza). Scrive in `dataset_dnmk/dataset_pulito/300s_extra/`, fuori da git.
 - `sequenze_mmsi.py`: rifà le sequenze della v3 con la funzione del training e registra MMSI e ora di ogni punto; controlla che siano identiche a quelle salvate.
+- `sequenze_extra.py`: attacca alle sequenze della v3 (stesso ordine) le colonne in più: tipo, categoria, classe, lunghezza e larghezza della nave; stato, ROT, prua, pescaggio e destinazione di ogni punto.
+- `bivi_campi.py`: misura dei bivi (§10.13) con tipo, destinazione, ROT, prua, stato, lunghezza e pescaggio come chiavi per scegliere il ramo.
+- `tabella_per_tipo.py`: tabella corrente separata per gruppo di navi contro quella unica della v9c, come previsione senza rete.
+- `falsi_per_tipo.py`: falsi allarmi e anomalie perse del rilevatore della v9c 36 per tipo e lunghezza di nave.
+- `errori_per_tipo.py`: errori di previsione della v9c 36 e della regola "va dritta" per tipo e lunghezza di nave.
 
 Gli script si lanciano dalla radice del repo con `~/codici/venv_marcs/bin/python esperimenti/<script>.py`. Quelli dello storico si lanciano dalla loro cartella.
 
