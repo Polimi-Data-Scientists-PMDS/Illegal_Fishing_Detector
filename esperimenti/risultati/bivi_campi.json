@@ -1,0 +1,638 @@
+{
+ "H6_0.05": {
+  "gruppi": 19528,
+  "bivi": 999,
+  "quota_val_bivi": 0.028303544152403833,
+  "errori": {
+   "va dritta": {
+    "bivi_mediana": 4032.3798264692746,
+    "bivi_media": 4981.262815575779,
+    "tutti_media": 1712.1856230929475,
+    "indovinato": null,
+    "coperti": null,
+    "indovinato_coperti": null
+   },
+   "media": {
+    "bivi_mediana": 2012.6383187108352,
+    "bivi_media": 2804.9009812598397,
+    "tutti_media": 1216.698539869039,
+    "indovinato": null,
+    "coperti": null,
+    "indovinato_coperti": null
+   },
+   "ramo piu' comune": {
+    "bivi_mediana": 1543.6143549121552,
+    "bivi_media": 2742.0806604369513,
+    "tutti_media": 1214.3382031295712,
+    "indovinato": 0.7481730622229017,
+    "coperti": 1.0,
+    "indovinato_coperti": null
+   },
+   "ramo giusto": {
+    "bivi_mediana": 1102.9264352654286,
+    "bivi_media": 1714.1249578285501,
+    "tutti_media": 1175.7150063736578,
+    "indovinato": 1.0,
+    "coperti": 1.0,
+    "indovinato_coperti": 1.0
+   },
+   "ramo da arrivo": {
+    "bivi_mediana": 1440.46085319596,
+    "bivi_media": 2602.026380162121,
+    "tutti_media": 1209.0759685704006,
+    "indovinato": 0.7754777556948479,
+    "coperti": 0.9687509555113897,
+    "indovinato_coperti": 0.7802607076350093
+   },
+   "ramo da cella": {
+    "bivi_mediana": 1399.302867943252,
+    "bivi_media": 2604.0341438320484,
+    "tutti_media": 1209.1514059176188,
+    "indovinato": 0.7784130866839932,
+    "coperti": 0.9177801559394588,
+    "indovinato_coperti": 0.7880796908315565
+   },
+   "ramo da velocita": {
+    "bivi_mediana": 1479.7201531823878,
+    "bivi_media": 2636.977270168148,
+    "tutti_media": 1210.389172143348,
+    "indovinato": 0.7664577281761199,
+    "coperti": 0.9774040666564745,
+    "indovinato_coperti": 0.7690984170681349
+   },
+   "ramo da tipo": {
+    "bivi_mediana": 1411.4261354292378,
+    "bivi_media": 2490.897410547482,
+    "tutti_media": 1204.900539563278,
+    "indovinato": 0.7802782449166794,
+    "coperti": 0.8781837639504663,
+    "indovinato_coperti": 0.8046725392569897
+   },
+   "ramo da categoria": {
+    "bivi_mediana": 1401.0971565057,
+    "bivi_media": 2503.770742515949,
+    "tutti_media": 1205.3842269753532,
+    "indovinato": 0.7829383886255924,
+    "coperti": 0.9216633542271824,
+    "indovinato_coperti": 0.8003516571011512
+   },
+   "ramo da lunghezza": {
+    "bivi_mediana": 1444.1916783642027,
+    "bivi_media": 2592.368691323725,
+    "tutti_media": 1208.7131019456363,
+    "indovinato": 0.7728481883504051,
+    "coperti": 0.9332517963614126,
+    "indovinato_coperti": 0.7766529061005176
+   },
+   "ramo da pescaggio": {
+    "bivi_mediana": 1503.5747473633787,
+    "bivi_media": 2672.8152926913353,
+    "tutti_media": 1211.7357077885554,
+    "indovinato": 0.7586301788717321,
+    "coperti": 0.5988992508790705,
+    "indovinato_coperti": 0.76739674273753
+   },
+   "ramo da destinazione": {
+    "bivi_mediana": 1489.9612519053337,
+    "bivi_media": 2623.7523006037404,
+    "tutti_media": 1209.8922727144318,
+    "indovinato": 0.7634918208225042,
+    "coperti": 0.18012536309432808,
+    "indovinato_coperti": 0.8609743676795111
+   },
+   "ramo da rot": {
+    "bivi_mediana": 1529.686960282281,
+    "bivi_media": 2720.9526270132487,
+    "tutti_media": 1213.544363288109,
+    "indovinato": 0.7508026295673444,
+    "coperti": 0.547164042195383,
+    "indovinato_coperti": 0.7623358480022353
+   },
+   "ramo da prua": {
+    "bivi_mediana": 1536.2832568143333,
+    "bivi_media": 2703.958501486879,
+    "tutti_media": 1212.9058460327117,
+    "indovinato": 0.7509249350252255,
+    "coperti": 0.6481883504051368,
+    "indovinato_coperti": 0.7572998726355017
+   },
+   "ramo da stato": {
+    "bivi_mediana": 1528.4335190601946,
+    "bivi_media": 2720.2234995098966,
+    "tutti_media": 1213.5169679101261,
+    "indovinato": 0.7512306986699282,
+    "coperti": 0.6586454670539673,
+    "indovinato_coperti": 0.7480618355693793
+   },
+   "ramo da tipo+dest": {
+    "bivi_mediana": 1451.70271104293,
+    "bivi_media": 2584.903254786335,
+    "tutti_media": 1208.4326044266088,
+    "indovinato": 0.7720532028741782,
+    "coperti": 0.3657238954288335,
+    "indovinato_coperti": 0.8267703369283504
+   },
+   "ramo da rot+prua": {
+    "bivi_mediana": 1492.117354920147,
+    "bivi_media": 2672.8351525048097,
+    "tutti_media": 1211.7364539777934,
+    "indovinato": 0.762421648066045,
+    "coperti": 0.7434337257300107,
+    "indovinato_coperti": 0.7737106193962326
+   },
+   "ramo da tipo+lunghezza": {
+    "bivi_mediana": 1431.851729542041,
+    "bivi_media": 2542.2054261322533,
+    "tutti_media": 1206.8283265059038,
+    "indovinato": 0.7774652193854151,
+    "coperti": 0.7710136064821893,
+    "indovinato_coperti": 0.8142845812182741
+   },
+   "ramo da dest>tipo": {
+    "bivi_mediana": 1386.9397820527872,
+    "bivi_media": 2446.2596636284147,
+    "tutti_media": 1203.2233734386853,
+    "indovinato": 0.7863629414462621,
+    "coperti": 0.8919125515976151,
+    "indovinato_coperti": 0.8087761398697292
+   }
+  }
+ },
+ "H6_0.1": {
+  "gruppi": 15334,
+  "bivi": 819,
+  "quota_val_bivi": 0.03209494690218769,
+  "errori": {
+   "va dritta": {
+    "bivi_mediana": 3173.608116000028,
+    "bivi_media": 4410.183968752987,
+    "tutti_media": 1718.796891711416,
+    "indovinato": null,
+    "coperti": null,
+    "indovinato_coperti": null
+   },
+   "media": {
+    "bivi_mediana": 2395.428897944217,
+    "bivi_media": 3165.8791658917244,
+    "tutti_media": 1385.2021522658413,
+    "indovinato": null,
+    "coperti": null,
+    "indovinato_coperti": null
+   },
+   "ramo piu' comune": {
+    "bivi_mediana": 1713.6231557961842,
+    "bivi_media": 3009.469537971701,
+    "tutti_media": 1379.589821659646,
+    "indovinato": 0.7619586906110123,
+    "coperti": 1.0,
+    "indovinato_coperti": null
+   },
+   "ramo giusto": {
+    "bivi_mediana": 1236.091394064767,
+    "bivi_media": 1913.5508206845645,
+    "tutti_media": 1340.2657836146325,
+    "indovinato": 1.0,
+    "coperti": 1.0,
+    "indovinato_coperti": 1.0
+   },
+   "ramo da arrivo": {
+    "bivi_mediana": 1595.1488892879179,
+    "bivi_media": 2812.834472453891,
+    "tutti_media": 1372.534111527652,
+    "indovinato": 0.7994121771018713,
+    "coperti": 0.974410828884215,
+    "indovinato_coperti": 0.8018927968564076
+   },
+   "ramo da cella": {
+    "bivi_mediana": 1516.926803317523,
+    "bivi_media": 2675.0777709346867,
+    "tutti_media": 1367.5910900370548,
+    "indovinato": 0.8113304211831958,
+    "coperti": 0.9065145877150407,
+    "indovinato_coperti": 0.8162051221035724
+   },
+   "ramo da velocita": {
+    "bivi_mediana": 1624.1424274989718,
+    "bivi_media": 2942.324029586256,
+    "tutti_media": 1377.180489211308,
+    "indovinato": 0.7763306908267271,
+    "coperti": 0.9828237070592677,
+    "indovinato_coperti": 0.7756317045735137
+   },
+   "ramo da tipo": {
+    "bivi_mediana": 1495.3304725407093,
+    "bivi_media": 2531.3042544389555,
+    "tutti_media": 1362.4321716397678,
+    "indovinato": 0.8032141508925201,
+    "coperti": 0.8996386776681228,
+    "indovinato_coperti": 0.8161791152140031
+   },
+   "ramo da categoria": {
+    "bivi_mediana": 1503.0492280330932,
+    "bivi_media": 2555.783677798931,
+    "tutti_media": 1363.3105486218772,
+    "indovinato": 0.7991694979237448,
+    "coperti": 0.9332362616620827,
+    "indovinato_coperti": 0.8097948569777521
+   },
+   "ramo da lunghezza": {
+    "bivi_mediana": 1518.2682250104122,
+    "bivi_media": 2640.6714699747004,
+    "tutti_media": 1366.3565142728153,
+    "indovinato": 0.8008952165237556,
+    "coperti": 0.9496305883621852,
+    "indovinato_coperti": 0.8024021807030496
+   },
+   "ramo da pescaggio": {
+    "bivi_mediana": 1740.119441675188,
+    "bivi_media": 3088.076218748616,
+    "tutti_media": 1382.4104068515073,
+    "indovinato": 0.7589117187078682,
+    "coperti": 0.6467400097071672,
+    "indovinato_coperti": 0.7496768813841984
+   },
+   "ramo da destinazione": {
+    "bivi_mediana": 1630.567699225295,
+    "bivi_media": 2827.4524554907916,
+    "tutti_media": 1373.058637764877,
+    "indovinato": 0.7840694601736504,
+    "coperti": 0.22579949307016126,
+    "indovinato_coperti": 0.8248149032720324
+   },
+   "ramo da rot": {
+    "bivi_mediana": 1684.632900427605,
+    "bivi_media": 2975.0724503931806,
+    "tutti_media": 1378.3555764923371,
+    "indovinato": 0.768322277948552,
+    "coperti": 0.5660357008035377,
+    "indovinato_coperti": 0.7884908536585366
+   },
+   "ramo da prua": {
+    "bivi_mediana": 1726.0934159085573,
+    "bivi_media": 3035.5899260968954,
+    "tutti_media": 1380.5270801626573,
+    "indovinato": 0.7600711858922504,
+    "coperti": 0.6780456236854878,
+    "indovinato_coperti": 0.7622683528195339
+   },
+   "ramo da stato": {
+    "bivi_mediana": 1716.364307061548,
+    "bivi_media": 3046.167522329486,
+    "tutti_media": 1380.9066281985783,
+    "indovinato": 0.7600711858922504,
+    "coperti": 0.6690664940948067,
+    "indovinato_coperti": 0.7521863539273768
+   },
+   "ramo da tipo+dest": {
+    "bivi_mediana": 1609.9337344328048,
+    "bivi_media": 2836.0366168528085,
+    "tutti_media": 1373.3666568566764,
+    "indovinato": 0.7880332200830502,
+    "coperti": 0.4270614247964191,
+    "indovinato_coperti": 0.8447404975375679
+   },
+   "ramo da rot+prua": {
+    "bivi_mediana": 1661.2126780106087,
+    "bivi_media": 2943.867494716595,
+    "tutti_media": 1377.2358722251665,
+    "indovinato": 0.7784608747236154,
+    "coperti": 0.8289381437739308,
+    "indovinato_coperti": 0.7961420857458851
+   },
+   "ramo da tipo+lunghezza": {
+    "bivi_mediana": 1511.3978169828747,
+    "bivi_media": 2561.1626738103655,
+    "tutti_media": 1363.5035591439726,
+    "indovinato": 0.8051825486706574,
+    "coperti": 0.7985493178018659,
+    "indovinato_coperti": 0.8262029377004896
+   },
+   "ramo da dest>tipo": {
+    "bivi_mediana": 1524.2979785485281,
+    "bivi_media": 2606.8075874742394,
+    "tutti_media": 1365.1414017076283,
+    "indovinato": 0.8084182710456776,
+    "coperti": 0.908644771611929,
+    "indovinato_coperti": 0.8203750964448929
+   }
+  }
+ },
+ "H12_0.05": {
+  "gruppi": 13870,
+  "bivi": 1124,
+  "quota_val_bivi": 0.04106916597158993,
+  "errori": {
+   "va dritta": {
+    "bivi_mediana": 7969.01185826085,
+    "bivi_media": 10793.901044763748,
+    "tutti_media": 4702.491021941662,
+    "indovinato": null,
+    "coperti": null,
+    "indovinato_coperti": null
+   },
+   "media": {
+    "bivi_mediana": 4116.844391284077,
+    "bivi_media": 5568.021878912119,
+    "tutti_media": 2859.898629473162,
+    "indovinato": null,
+    "coperti": null,
+    "indovinato_coperti": null
+   },
+   "ramo piu' comune": {
+    "bivi_mediana": 2872.5358710299374,
+    "bivi_media": 5425.519728458944,
+    "tutti_media": 2851.5622061102767,
+    "indovinato": 0.7450621686149267,
+    "coperti": 1.0,
+    "indovinato_coperti": null
+   },
+   "ramo giusto": {
+    "bivi_mediana": 2141.480656280838,
+    "bivi_media": 3401.736845179572,
+    "tutti_media": 2733.170231982689,
+    "indovinato": 1.0,
+    "coperti": 1.0,
+    "indovinato_coperti": 1.0
+   },
+   "ramo da arrivo": {
+    "bivi_mediana": 2797.619764753045,
+    "bivi_media": 5274.038112308009,
+    "tutti_media": 2842.7004810070935,
+    "indovinato": 0.7607205978109206,
+    "coperti": 0.9647452792161484,
+    "indovinato_coperti": 0.7686571961175034
+   },
+   "ramo da cella": {
+    "bivi_mediana": 2783.5164147716355,
+    "bivi_media": 5227.078280030452,
+    "tutti_media": 2839.9533151455908,
+    "indovinato": 0.7697745806331586,
+    "coperti": 0.9021425692226598,
+    "indovinato_coperti": 0.7799621928166351
+   },
+   "ramo da velocita": {
+    "bivi_mediana": 2784.5782341948166,
+    "bivi_media": 5193.6740664514045,
+    "tutti_media": 2837.9991575022595,
+    "indovinato": 0.7623329509162506,
+    "coperti": 0.9693962977892159,
+    "indovinato_coperti": 0.7666005629477994
+   },
+   "ramo da tipo": {
+    "bivi_mediana": 2712.245906147374,
+    "bivi_media": 4958.90816516787,
+    "tutti_media": 2824.2652739219416,
+    "indovinato": 0.7777123189978605,
+    "coperti": 0.8751666614988682,
+    "indovinato_coperti": 0.7971302037201062
+   },
+   "ramo da categoria": {
+    "bivi_mediana": 2709.838457364938,
+    "bivi_media": 5010.1106787898025,
+    "tutti_media": 2827.2606380581246,
+    "indovinato": 0.7755418436637623,
+    "coperti": 0.9136770952838672,
+    "indovinato_coperti": 0.7910204635694167
+   },
+   "ramo da lunghezza": {
+    "bivi_mediana": 2730.712764963691,
+    "bivi_media": 5112.854064504312,
+    "tutti_media": 2833.271160413953,
+    "indovinato": 0.7722861306626151,
+    "coperti": 0.9229171188490279,
+    "indovinato_coperti": 0.7783302536536201
+   },
+   "ramo da pescaggio": {
+    "bivi_mediana": 2808.988248128834,
+    "bivi_media": 5287.3020395757985,
+    "tutti_media": 2843.4764251792153,
+    "indovinato": 0.7493721124926359,
+    "coperti": 0.6802579764968528,
+    "indovinato_coperti": 0.7646200829572907
+   },
+   "ramo da destinazione": {
+    "bivi_mediana": 2762.058719064745,
+    "bivi_media": 5100.734753634422,
+    "tutti_media": 2832.562176683136,
+    "indovinato": 0.7642243651359648,
+    "coperti": 0.18966853740969272,
+    "indovinato_coperti": 0.8765734837338565
+   },
+   "ramo da rot": {
+    "bivi_mediana": 2819.7203439648724,
+    "bivi_media": 5359.670551021061,
+    "tutti_media": 2847.7100072524045,
+    "indovinato": 0.7455582772627205,
+    "coperti": 0.6699017084741559,
+    "indovinato_coperti": 0.7652395278870632
+   },
+   "ramo da prua": {
+    "bivi_mediana": 2882.570532053498,
+    "bivi_media": 5408.985459631691,
+    "tutti_media": 2850.5949458654222,
+    "indovinato": 0.7411243062230628,
+    "coperti": 0.7474806982729217,
+    "indovinato_coperti": 0.7521051976604306
+   },
+   "ramo da stato": {
+    "bivi_mediana": 2846.7116884381926,
+    "bivi_media": 5357.196785251179,
+    "tutti_media": 2847.5652911292264,
+    "indovinato": 0.7429847136522898,
+    "coperti": 0.7644414126693746,
+    "indovinato_coperti": 0.755455504177821
+   },
+   "ramo da tipo+dest": {
+    "bivi_mediana": 2728.464010067272,
+    "bivi_media": 5055.566265100457,
+    "tutti_media": 2829.9198050285077,
+    "indovinato": 0.7764410405878888,
+    "coperti": 0.35636104306843197,
+    "indovinato_coperti": 0.8311145914904725
+   },
+   "ramo da rot+prua": {
+    "bivi_mediana": 2812.920685751418,
+    "bivi_media": 5314.549916861155,
+    "tutti_media": 2845.0704350946335,
+    "indovinato": 0.7578369662956187,
+    "coperti": 0.8151995286967846,
+    "indovinato_coperti": 0.7657373245597353
+   },
+   "ramo da tipo+lunghezza": {
+    "bivi_mediana": 2723.6572762939954,
+    "bivi_media": 5050.074280563801,
+    "tutti_media": 2829.598522100115,
+    "indovinato": 0.7702706892809525,
+    "coperti": 0.7698365942141329,
+    "indovinato_coperti": 0.8013533107781537
+   },
+   "ramo da dest>tipo": {
+    "bivi_mediana": 2648.1523482618154,
+    "bivi_media": 4792.539983381017,
+    "tutti_media": 2814.5326797605335,
+    "indovinato": 0.7907971845834237,
+    "coperti": 0.884406685064029,
+    "indovinato_coperti": 0.8107492199277776
+   }
+  }
+ },
+ "H12_0.1": {
+  "gruppi": 11723,
+  "bivi": 962,
+  "quota_val_bivi": 0.04466913286259129,
+  "errori": {
+   "va dritta": {
+    "bivi_mediana": 7438.239101230827,
+    "bivi_media": 10095.413885910946,
+    "tutti_media": 4645.4117515540565,
+    "indovinato": null,
+    "coperti": null,
+    "indovinato_coperti": null
+   },
+   "media": {
+    "bivi_mediana": 4721.95304150785,
+    "bivi_media": 6217.242519495181,
+    "tutti_media": 3212.7752283726404,
+    "indovinato": null,
+    "coperti": null,
+    "indovinato_coperti": null
+   },
+   "ramo piu' comune": {
+    "bivi_mediana": 3413.914929486951,
+    "bivi_media": 5982.048343646638,
+    "tutti_media": 3200.521645485753,
+    "indovinato": 0.7451679115114886,
+    "coperti": 1.0,
+    "indovinato_coperti": null
+   },
+   "ramo giusto": {
+    "bivi_mediana": 2515.5393739538185,
+    "bivi_media": 3799.523510239212,
+    "tutti_media": 3086.8124141565277,
+    "indovinato": 1.0,
+    "coperti": 1.0,
+    "indovinato_coperti": 1.0
+   },
+   "ramo da arrivo": {
+    "bivi_mediana": 3331.6626250911877,
+    "bivi_media": 5829.113405056794,
+    "tutti_media": 3192.5537570822635,
+    "indovinato": 0.769200068418952,
+    "coperti": 0.9661326187353897,
+    "indovinato_coperti": 0.7727943346119799
+   },
+   "ramo da cella": {
+    "bivi_mediana": 3240.468079274262,
+    "bivi_media": 5681.813972382964,
+    "tutti_media": 3184.8794777301146,
+    "indovinato": 0.7823422087918354,
+    "coperti": 0.8732823992245852,
+    "indovinato_coperti": 0.7925113439754513
+   },
+   "ramo da velocita": {
+    "bivi_mediana": 3295.3880066750926,
+    "bivi_media": 5682.711191412304,
+    "tutti_media": 3184.9262227130794,
+    "indovinato": 0.7716232396373796,
+    "coperti": 0.9748275272250413,
+    "indovinato_coperti": 0.7737680947506945
+   },
+   "ramo da tipo": {
+    "bivi_mediana": 3147.8204585813046,
+    "bivi_media": 5267.600345688375,
+    "tutti_media": 3163.2990070859396,
+    "indovinato": 0.7942870175038486,
+    "coperti": 0.8769884257939449,
+    "indovinato_coperti": 0.8105191301238501
+   },
+   "ramo da categoria": {
+    "bivi_mediana": 3169.936657016472,
+    "bivi_media": 5356.098363410726,
+    "tutti_media": 3167.9097411382327,
+    "indovinato": 0.7921204173556075,
+    "coperti": 0.912252693996237,
+    "indovinato_coperti": 0.8043125
+   },
+   "ramo da lunghezza": {
+    "bivi_mediana": 3141.5802877518054,
+    "bivi_media": 5519.022605014457,
+    "tutti_media": 3176.3980707984874,
+    "indovinato": 0.78425223786989,
+    "coperti": 0.9263641028564913,
+    "indovinato_coperti": 0.7863671334051393
+   },
+   "ramo da pescaggio": {
+    "bivi_mediana": 3291.7505848446945,
+    "bivi_media": 5702.767418980815,
+    "tutti_media": 3185.9711492977726,
+    "indovinato": 0.7617595073835453,
+    "coperti": 0.6589885398255316,
+    "indovinato_coperti": 0.7686450943069735
+   },
+   "ramo da destinazione": {
+    "bivi_mediana": 3233.1671843360923,
+    "bivi_media": 5553.699464066413,
+    "tutti_media": 3178.204730190105,
+    "indovinato": 0.7710815896003193,
+    "coperti": 0.2036889218313473,
+    "indovinato_coperti": 0.8751574527641708
+   },
+   "ramo da rot": {
+    "bivi_mediana": 3346.031221170275,
+    "bivi_media": 5867.185888330468,
+    "tutti_media": 3194.5373280096487,
+    "indovinato": 0.7541764068647016,
+    "coperti": 0.6213581161981869,
+    "indovinato_coperti": 0.76036887502294
+   },
+   "ramo da prua": {
+    "bivi_mediana": 3429.445069055507,
+    "bivi_media": 6057.257092673398,
+    "tutti_media": 3204.440010541747,
+    "indovinato": 0.7481897485603513,
+    "coperti": 0.7128969724613718,
+    "indovinato_coperti": 0.7418322869596513
+   },
+   "ramo da stato": {
+    "bivi_mediana": 3376.201248575394,
+    "bivi_media": 5910.843886517697,
+    "tutti_media": 3196.811903464304,
+    "indovinato": 0.7507554592622157,
+    "coperti": 0.7233593705456411,
+    "indovinato_coperti": 0.7498620635295973
+   },
+   "ramo da tipo+dest": {
+    "bivi_mediana": 3188.097948481767,
+    "bivi_media": 5498.046768696762,
+    "tutti_media": 3175.3052327296323,
+    "indovinato": 0.7830263983123326,
+    "coperti": 0.4117110439591767,
+    "indovinato_coperti": 0.8543830494391359
+   },
+   "ramo da rot+prua": {
+    "bivi_mediana": 3319.7692915068765,
+    "bivi_media": 5826.046772489263,
+    "tutti_media": 3192.3939859645725,
+    "indovinato": 0.763612520668225,
+    "coperti": 0.8376760362620446,
+    "indovinato_coperti": 0.7706915328069698
+   },
+   "ramo da tipo+lunghezza": {
+    "bivi_mediana": 3161.3840663273895,
+    "bivi_media": 5413.087666833434,
+    "tutti_media": 3170.8788756868953,
+    "indovinato": 0.784622840526826,
+    "coperti": 0.7702548605963851,
+    "indovinato_coperti": 0.8127613901328694
+   },
+   "ramo da dest>tipo": {
+    "bivi_mediana": 3072.848455571887,
+    "bivi_media": 5094.216581695009,
+    "tutti_media": 3154.2657378067656,
+    "indovinato": 0.807657221050231,
+    "coperti": 0.8873938080848395,
+    "indovinato_coperti": 0.8237920842970958
+   }
+  }
+ }
+}
