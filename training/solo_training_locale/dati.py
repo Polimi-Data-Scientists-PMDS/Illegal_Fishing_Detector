@@ -16,7 +16,7 @@ punto della sequenza 11 colonne uguali (NOMI_COLONNE_NAVE):
     lunghezza      log(1 + L) / log(401), L in metri tagliata a 400 (0 se non nota);
     lunghezza_ok   1 se la lunghezza e' nota.
 Vengono dai file AIS grezzi (Ship type, Length), abbinati per MMSI alle sequenze di 300s_v3:
-esperimenti/colonne_extra.py -> sequenze_mmsi.py -> sequenze_extra.py, che scrivono
+dataset_dnmk/locale/colonne_extra.py -> sequenze_mmsi.py -> sequenze_extra.py, che scrivono
 dataset_dnmk/dataset_pulito/300s_extra/sequenze_extra_{training,validation}.npz nello stesso ordine
 delle sequenze di training/checkpoints/300s_v3/sequences*.npz.
 """

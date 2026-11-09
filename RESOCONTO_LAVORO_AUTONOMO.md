@@ -921,7 +921,7 @@ Per usare questi campi nel modello o nella misura dei bivi servono tutti i 66 gi
 
 ### 10.15 I 66 giorni di file grezzi: le colonne in più su tutte le sequenze (9 novembre)
 
-Con l'ok dell'utente ho scaricato tutti i 66 giorni dei 6 blocchi, uno alla volta, cancellando ogni zip dopo l'uso (`esperimenti/colonne_extra.py`). Sono 34,9 milioni di punti a 300 s, abbinati al 100% in ogni giorno. Le colonne in più occupano 240 MB in `dataset_dnmk/dataset_pulito/300s_extra/`, fuori da git.
+Con l'ok dell'utente ho scaricato tutti i 66 giorni dei 6 blocchi, uno alla volta, cancellando ogni zip dopo l'uso (`esperimenti/colonne_extra.py`, ora `dataset_dnmk/locale/colonne_extra.py`). Sono 34,9 milioni di punti a 300 s, abbinati al 100% in ogni giorno. Le colonne in più occupano 240 MB in `dataset_dnmk/dataset_pulito/300s_extra/`, fuori da git.
 
 - **Navi:** la tabella `navi.csv` ha 31.130 navi; il tipo è noto per l'87% e i pescherecci sono 1.538.
 - **MMSI:** le sequenze della v3 non avevano l'MMSI. Le ho rifatte con la funzione del training, registrando MMSI e ora di ogni punto (`sequenze_mmsi.py`). Sono identiche a quelle salvate: training 392.144, validazione 96.885, test 199.126 (6 blocchi).
@@ -1026,12 +1026,79 @@ I numeri sono la somma dei 4 campioni. Le sequenze di diporto in movimento sono 
 - **Passeggeri:** errori più grandi di tutti (3,2 km a 1 ora), ma è dove il modello batte di più la regola: i traghetti girano sempre negli stessi porti.
 - **Partenza al punto 10:** stessi numeri.
 
+### 10.20 v10, v10b, v10c: il tipo di nave dentro il modello (9 novembre)
+
+La **v10** è la v9c 36 con in più la nave:
+- 11 colonne attaccate a ogni punto: gruppo, categoria (una colonna per ognuna delle 8 categorie), lunghezza in scala logaritmica fino a 400 m e "lunghezza nota". Entrano nella rete passando da un MLP di 32 neuroni.
+- La tabella corrente è separata per gruppo di navi (altre, pesca, merci e cisterne, passeggeri). Dove il gruppo non ha la casella si passa alla tabella di tutte le navi.
+
+Fine-tuning dalla v9c 36: lr 5·10⁻⁵, 12 epoche, pazienza 3, learning rate dimezzato dopo 2 epoche senza miglioramento. Oggi la stessa ricetta è `--variante v10 --da 300s_v9c_36` (documentazione §6.3).
+
+- **v10:** dove un gruppo ha poche navi, la sua tabella dà svolte grandi e sbagliate. Sulla pesca i salti presi scendono dal 93,6% all'83,1%.
+- **v10b:** tabella propria solo per merci e cisterne e per i passeggeri; pesca e altre usano la tabella unica.
+- **v10c:** la v10b, con in più le caselle dei due gruppi con pochi punti tirate verso la tabella unica: svolta = svolta della tabella unica + n / (n + 10) × (differenza fra gruppo e tabella unica). Esempio: una casella con 10 punti fa metà e metà; con 90 punti conta al 90% il gruppo.
+
+**Rilevamento** (stesso rilevatore e stessi campioni del §10.18, semi 0–3: 4.000 sequenze con anomalia e 7.110 normali in movimento; di queste, 638 e 1.116 di pescherecci):
+
+| modello | salto | velocità | giri lenti | virata 90° | falsi in movimento | pesca: salto | pesca: giri | pesca: virata | pesca: falsi |
+|---|---|---|---|---|---|---|---|---|---|
+| v9c 36 | 90,9% | 94,3% | 68,3% | 66,4% | 3,0% | **93,6%** | 53,1% | 16,5% | 3,5% |
+| v9c 48 | 89,2% | 94,5% | 68,5% | 65,8% | 3,0% | 92,8% | 54,1% | 17,4% | 3,9% |
+| v10 | 88,3% | 93,4% | 69,5% | 65,2% | 2,8% | 83,1% | 53,4% | 13,6% | 3,9% |
+| v10b | 90,0% | 93,6% | 69,8% | 65,6% | 2,9% | 86,8% | 54,2% | 14,3% | 3,6% |
+| v10c | **91,8%** | 94,5% | **70,4%** | 66,9% | 2,9% | 90,4% | 54,9% | 15,2% | 3,8% |
+
+**Previsione** (errore mediano a 1 ora, stessa misura del §10.19):
+
+| modello | tutte | pesca | merci | passeggeri |
+|---|---|---|---|---|
+| v9c 36 | 1.392 m | 1.807 m | 977 m | 3.239 m |
+| v10 | 1.341 m | 1.841 m | 925 m | 2.986 m |
+| v10b | 1.332 m | 1.817 m | 926 m | 2.995 m |
+| v10c | 1.351 m | 1.809 m | 949 m | 2.978 m |
+
+**Confronto appaiato v9c 36 contro v10c** (stesse sequenze: quante anomalie prende solo l'uno o solo l'altro; test di McNemar):
+
+| | salto | giri lenti | virata 90° | falsi allarmi |
+|---|---|---|---|---|
+| tutte | solo v9c 36: 77, solo v10c: 116 (p = 0,006) | 50 contro 135 (p < 0,001) | 105 contro 127 (p = 0,17) | 48 contro 42 (p = 0,60) |
+| pesca | **24 contro 4 (p < 0,001)** | 4 contro 15 (p = 0,019) | 17 contro 9 (p = 0,17) | 5 contro 8 (p = 0,58) |
+| passeggeri | 13 contro 34 (p = 0,003) | 9 contro 10 (p = 1) | 9 contro 32 (p < 0,001) | 11 contro 17 (p = 0,35) |
+
+**Scelta: resta la v9c.**
+- Sul totale la v10c è meglio, ma il merito è di passeggeri e merci.
+- Sulla pesca, che è il nostro caso d'uso, prende meno salti, e non per caso: 24 sequenze prese solo dalla v9c 36, 4 solo dalla v10c.
+- Guadagna sui giri lenti (15 contro 4) e prevede uguale (1.809 contro 1.807 m a 1 ora).
+- In più la v9c non ha bisogno del tipo di nave dichiarato.
+
+Le v10 restano come varianti (`--variante v10`, `v10b`, `v10c`) e i loro pesi sono in `training/checkpoints`.
+
+### 10.21 Il codice del training diviso per argomento (9 novembre sera)
+
+Prima ogni modello nuovo era uno script a parte in `esperimenti/` (`esperimento_v6.py`, `v9`, `v10`, ...), con la sua copia della cella e del training. Ora c'è un codice solo, in `training/solo_training_locale/`:
+- `dati.py`, `tabella_corrente.py`, `modello.py`, `allenamento.py` e `train_in_locale.py`, più `inferenza_locale.py`;
+- le versioni sono varianti (`VARIANTI`) scelte da terminale, con un'opzione per ogni pezzo;
+- ogni modello in `training/checkpoints` si rifà con un comando (la tabella è nella documentazione, §6.3);
+- `dati_usati.json` salva il comando e il commit del codice;
+- il notebook Colab si genera dai file con `training/colab/genera_notebook.py`.
+
+Verifiche:
+- **Inferenza:** con il codice nuovo, la v3 e la v9c 36 su 4 navi dell'ultimo blocco di validazione danno gli stessi numeri del codice di prima. Soglie, punteggi, sospetti, anomalie e previsione: zero differenze.
+- **Notebook:** le celle girano con tf_keras come su Colab. Training di v9c e v10c per 2 epoche, poi la ripresa dall'epoca 3.
+- **Test:** passano tutti i 91. Commit `44d0752`.
+- Gli script degli esperimenti in `esperimenti/` restano come archivio, scritti per il codice di prima (commit `95856d0`; `esperimenti/LEGGIMI.md` dice come rifarli). Quelli diventati codice da usare sono stati spostati o sostituiti:
+  - le colonne AIS in più (`colonne_extra.py`, `sequenze_mmsi.py`, `sequenze_extra.py`) in `dataset_dnmk/locale/`. `sequenze_mmsi.py` andava corretto: dopo la divisione la funzione da intercettare sta in `dati.py`. Rifatto sulle sequenze del test, dà MMSI e ore identici;
+  - `esperimento_v10*.py` con `--variante v10 / v10b / v10c`;
+  - `rilevatore_v10.py` e `falsi_per_tipo.py` con `valutazione/rilevamento_per_tipo.py`. Con i moduli ufficiali, dai punteggi vecchi rifà le stesse tabelle (130 valori su 130 per v9c 36 e v10c) e il confronto appaiato del §10.20, che ora fa da solo con più modelli. Ricalcolando i punteggi, ELBO e soglie della v9c 36 sono identici, mentre l'orizzonte cambia di rumore Monte Carlo (8 traiettorie: altri campioni casuali). Sulla v9c 36 con 4 semi i conteggi cambiano in tutto di 110 fra vecchio e nuovo, contro i 285 fra due calcoli nuovi con semi diversi;
+  - `errori_per_tipo.py` con `valutazione/errori_per_tipo.py`: stessi numeri su v9c 36 e v10c.
+
 ## 11. Cosa resta da decidere
 
-- **Download dei 66 file AIS giornalieri** (circa 600 MB l'uno, uno alla volta, cancellati dopo l'uso) per avere stato di navigazione, ROT, prua, tipo e lunghezza della nave (§10.1). Il 9 novembre, con l'ok dell'utente, scaricato un giorno solo per vedere i campi (§10.14); gli altri 65 no. Dopo il download si rifà la misura dei bivi (§10.13) con il tipo di nave e la destinazione come chiave, per vedere se separano i rami prima di toccare il modello.
+- ~~Download dei 66 file AIS giornalieri~~: **fatto il 9 novembre** con l'ok dell'utente (§10.14–10.15). Tipo e destinazione separano poco i bivi (§10.16); tipo e lunghezza della nave sono entrati nelle v10 (§10.20), che sulla pesca non battono la v9c.
 - **"Fermi fuori"** (§10.4): già nel codice del repository con i test; si spegne con `SOG_FERMO_CONTRARIO = None`. Da confermare.
-- **Quale modello adottare.** La mia proposta è la v9c a 36 epoche (`300s_v9c_36`, §10.10 e §10.11): previsione molto migliore, ELBO migliore, più salti, giri lenti e virate trovati, con falsi allarmi simili alla v5. La v6 si può lasciare da parte. La continuazione a 48 epoche (`300s_v9c_48`) ha l'ELBO un po' migliore ma non trova di più (un po' meno salti): resta la 36.
-- ~~Portare la v9c nel codice del repository~~: **fatto il 9 novembre mattina** (§10.12), con 16 traiettorie e i test nuovi in `test/test_v9c_orizzonte.py` (commit `5ab65b3`). Resta a parte allenare la v9c con lo script ufficiale e su Colab, che per usare il modello già allenato non serve.
+- **Quale modello adottare.** La mia proposta è la v9c a 36 epoche (`300s_v9c_36`, §10.10 e §10.11): previsione molto migliore, ELBO migliore, più salti, giri lenti e virate trovati, con falsi allarmi simili alla v5. La v6 si può lasciare da parte. La continuazione a 48 epoche (`300s_v9c_48`) ha l'ELBO un po' migliore ma non trova di più (un po' meno salti): resta la 36. Le v10, con il tipo di nave nel modello, sulla pesca prendono meno salti (§10.20): resta la v9c. La v9c allenata da zero con lo script ufficiale: §10.22.
+- ~~Portare la v9c nel codice del repository~~: **fatto il 9 novembre mattina** (§10.12), con 16 traiettorie e i test nuovi in `test/test_v9c_orizzonte.py` (commit `5ab65b3`). Dal 9 novembre sera la v9c si allena anche con lo script ufficiale (`--variante v9c`, §10.21) e con il notebook Colab, che ha le stesse funzioni (provato con tf_keras per 2 epoche e la ripresa); il training da zero è nel §10.22.
 - **Il punteggio a orizzonte** (§8, §10.11) aiuta su giri lenti e virate; con il cancello sulla velocità (almeno 2 nodi alla partenza, quantile 5·10⁻⁴) aggiunge solo 0,5–0,8 punti di falsi allarmi. **Entrato nel repo con 16 traiettorie** (§10.12; si spegne con `ORIZZONTE_MINUTI = None`). Resta aperta la soglia dalle origini con almeno 16 punti di storia (fine del §10.12).
 - **Buchi nel segnale contati a parte** (§10.11): i punti estremi dopo un buco di più di 15 minuti diventano "buco nel segnale" e non anomalia di movimento. Toglie circa 1,3 punti di falsi allarmi. È entrato nel repo con la proposta (§10.12) ed è acceso; si spegne con `BUCO_SEGNALE_S = None`. Da confermare.
-- **Commit fatti il 9 novembre** sul branch `guglielmo` (non mandati su GitHub): `09d7478` v2–v5, `5ab65b3` v9c con orizzonte e buchi, poi questo resoconto. I checkpoint dalla v2 in poi (`training/checkpoints/300s_v*`) restano fuori da git per il `.gitignore`: per usare la v9c altrove va passata la cartella `300s_v9c_36`.
+- **Commit del 9 novembre** sul branch `guglielmo` (non mandati su GitHub): `09d7478` v2–v5, `5ab65b3` v9c con orizzonte e buchi, `b8a557b` modelli v2–v9c, poi gli esperimenti per tipo di nave e le v10 (fino a `95856d0`) e il codice diviso (`44d0752`). Dei modelli in `training/checkpoints` sono in git i file piccoli (configurazione, statistiche, tabella corrente, pesi migliori, andamento del training); le sequenze e i pesi di ogni epoca restano fuori per il `.gitignore`.
+- **Regole sulla pesca illegale (fase 3):** da discutere con Pietro.

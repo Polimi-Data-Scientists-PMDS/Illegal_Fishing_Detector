@@ -54,3 +54,6 @@ training/archive/
 
 # === Valutazione: sequenze in cache (rigenerabili, grosse) ===
 valutazione/risultati/**/*.npz
+
+# copie del codice da cui girano i training lunghi (documentazione.md, Troubleshooting)
+training/in_corso_*/

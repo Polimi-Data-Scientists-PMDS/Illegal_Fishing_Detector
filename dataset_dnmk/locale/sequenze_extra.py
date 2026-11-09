@@ -5,7 +5,7 @@ Mette insieme:
   colonne_per_giorno/*.csv.gz               colonne per punto abbinate a (MMSI, ora) (colonne_extra.py)
   navi.csv                                  una riga per nave (colonne_extra.py)
 
-  python esperimenti/sequenze_extra.py
+  python dataset_dnmk/locale/sequenze_extra.py
 
 Uscita: dataset_dnmk/dataset_pulito/300s_extra/sequenze_extra_{training,validation}.npz, stesso
 ordine delle sequenze di sequences.npz:
@@ -19,24 +19,20 @@ e vocabolari.json con i codici.
 
 import glob
 import json
+import sys
 import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-REPO = Path(__file__).resolve().parents[1]
-EXTRA = REPO / "dataset_dnmk" / "dataset_pulito" / "300s_extra"
-VUOTI = {"", "undefined", "unknown", "unknown value", "nan", "none", "not available"}
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "training" / "solo_training_locale"))
+# categorie della nave: le stesse del modello (colonne della nave) e dell'inferenza
+from dati import CATEGORIA_DI, CATEGORIE, categoria_da_tipo_ais  # noqa: E402
+from dati import TIPI_VUOTI as VUOTI  # noqa: E402
 
-CATEGORIE = ["sconosciuto", "pesca", "merci", "cisterna", "passeggeri", "diporto", "servizio", "altro"]
-CATEGORIA_DI = {
-    "Fishing": "pesca", "Cargo": "merci", "Tanker": "cisterna", "Passenger": "passeggeri", "HSC": "passeggeri",
-    "Pleasure": "diporto", "Sailing": "diporto",
-    "Tug": "servizio", "Towing": "servizio", "Towing long/wide": "servizio", "Pilot": "servizio", "SAR": "servizio",
-    "Dredging": "servizio", "Port tender": "servizio", "Law enforcement": "servizio", "Military": "servizio",
-    "Anti-pollution": "servizio", "Diving": "servizio", "Medical": "servizio",
-}
+EXTRA = REPO / "dataset_dnmk" / "dataset_pulito" / "300s_extra"
 
 
 def vero(s):
@@ -111,8 +107,7 @@ def main():
         r = n_idx.reindex(mmsi)
         tipo = r["tipo"]
         out["tipo"] = np.array([tipi.index(t) if isinstance(t, str) else -1 for t in tipo], np.int16)
-        out["categoria"] = np.array([CATEGORIE.index(CATEGORIA_DI.get(t, "altro")) if isinstance(t, str) else 0
-                                     for t in tipo], np.int8)
+        out["categoria"] = np.array([categoria_da_tipo_ais(t) for t in tipo], np.int8)
         out["classe"] = r["classe"].map({"Class A": 1, "Class B": 2}).fillna(0).to_numpy(np.int8)
         out["lunghezza"] = r["lunghezza"].to_numpy(np.float32)
         out["larghezza"] = r["larghezza"].to_numpy(np.float32)

@@ -17,9 +17,9 @@ ATTENZIONE: scarica i file giornalieri da http://aisdata.ais.dk (66 giorni, uno 
 cancella dopo l'uso (--tieni-zip per tenerlo). Ogni giorno scrive i suoi file: si puo'
 interrompere e riprendere (i giorni gia' fatti si saltano) e lavorare in parallelo.
 
-  python esperimenti/colonne_extra.py --giorni 2024-03-20      # un giorno solo, per controllare
-  python esperimenti/colonne_extra.py --parallelo 4            # tutti i giorni dei 6 blocchi
-  python esperimenti/colonne_extra.py --solo-navi              # solo l'ultimo passo (navi.csv)
+  python dataset_dnmk/locale/colonne_extra.py --giorni 2024-03-20      # un giorno solo, per controllare
+  python dataset_dnmk/locale/colonne_extra.py --parallelo 4            # tutti i giorni dei 6 blocchi
+  python dataset_dnmk/locale/colonne_extra.py --solo-navi              # solo l'ultimo passo (navi.csv)
 
 Uscita (cartella nuova, i dati di prima non si toccano; fuori da git per il .gitignore):
   dataset_dnmk/dataset_pulito/300s_extra/colonne_per_giorno/<giorno>.csv.gz   righe abbinate
@@ -41,7 +41,7 @@ import urllib.request
 import numpy as np
 import pandas as pd
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 PULITO = REPO / "dataset_dnmk" / "dataset_pulito"
 SRC = PULITO / "300s"
 DEST = PULITO / "300s_extra"

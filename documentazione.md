@@ -81,6 +81,20 @@ quei punti escono e le finestre con un salto che resta si scartano; in inferenza
 escono prima del modello e restano segnalati come anomalia. Vive in
 `training/checkpoints/300s_v3`; motivi e risultati in `PROGETTO_V2.md`.
 
+**Versioni v4–v10c** (resoconto in `RESOCONTO_LAVORO_AUTONOMO.md`): stessa rete,
+con dei pezzi in più. Il generativo parte da una previsione semplice del punto
+nuovo ("va dritta", poi la tabella corrente delle rotte con la fiducia) e la rete
+impara solo la correzione; una perdita a più passi insegna anche la previsione a
+1 ora; nella v10 entrano tipo e lunghezza della nave. Ogni versione è una
+**variante dello stesso codice**, scelta da terminale con `--variante` (§6.3).
+La variante di default è la **v9c**. Cosa cambia rispetto al codice iniziale:
+§6.9.
+
+**Codice diviso per argomento**: `training/solo_training_locale/` ha un file per
+i dati, uno per la tabella corrente, uno per il modello, uno per il training e
+uno per l'avvio, più l'inferenza (§6.1). Il notebook Colab si genera da quei
+file.
+
 **Performance indicative**: per le versioni 210s / 300s, ~5-20 minuti per epoch
 (GPU Apple Silicon via `tensorflow-metal`, oppure T4 su Colab). Cadenze più
 fini hanno più sequenze per epoch e quindi tempi più lunghi.
@@ -98,8 +112,8 @@ python3 dataset_dnmk/locale/clean_ais.py --intervallo 30 --salti togli --v-max 5
 python3 dataset_dnmk/locale/merge_ais.py
 python3 dataset_dnmk/locale/resample.py --cadenze 300   # senza --cadenze: tutte da 60 a 300 s
 
-# 2) Training (CADENCE_SEC e MODEL_TAG in cima a train_in_locale.py, poi lancia)
-python3 training/solo_training_locale/train_in_locale.py
+# 2) Training: la variante si sceglie da terminale (§6.3; --help per tutte le opzioni)
+python3 training/solo_training_locale/train_in_locale.py --variante v9c --sequenze 300s_v3 --cartella 300s_v9c_zero
 
 # 3) Verifica: test, confronto v1/v2/v3, anomalie inserite (§14)
 python3 -m unittest discover -s test
@@ -108,10 +122,11 @@ python3 valutazione/test_anomalie.py
 python3 valutazione/confronto_finestre.py
 ```
 
-Pesi in `training/checkpoints/<CADENCE_SEC>s_<MODEL_TAG>/weights/`:
-`weights_epochNNN.weights.h5` per ogni epoca e `weights_best.weights.h5` per
-l'epoca migliore in validazione. Tutto idempotente: se il training si ferma,
-rilanciando riprende dall'ultima epoca salvata.
+Pesi in `training/checkpoints/<cartella>/weights/` (senza `--cartella`:
+`<cadenza>s_<variante>`, es. `300s_v9c`): `weights_epochNNN.weights.h5` per ogni
+epoca e `weights_best.weights.h5` per l'epoca migliore in validazione. Tutto
+idempotente: se il training si ferma, rilanciando lo stesso comando riprende
+dall'ultima epoca salvata.
 
 Repository, venv e dati stanno **fuori da iCloud** (`~/codici/...`): iCloud
 sposta e duplica i file mentre git e il training li usano.
@@ -143,28 +158,41 @@ Illegal_Fishing_Detector/
 ├── requirements.txt
 │
 ├── training/                       PIPELINE TRAINING
-│   ├── solo_training_locale/
-│   │   ├── train_in_locale.py      dati + modello + training
-│   │   └── inferenza_locale.py     inferenza, soglie, a contrario, funzioni di Pietro
+│   ├── solo_training_locale/       il codice, un file per argomento (§6.1)
+│   │   ├── dati.py                 dai CSV alle sequenze, normalizzazione, colonne della nave
+│   │   ├── tabella_corrente.py     la tabella "dove girano le navi" (base del modello dalla v9)
+│   │   ├── modello.py              la VRNN con base, tabella, fiducia e nave
+│   │   ├── allenamento.py          perdita (ELBO + perdita a più passi), validazione, epoche
+│   │   ├── train_in_locale.py      Config, VARIANTI, opzioni da terminale, avvio del training
+│   │   └── inferenza_locale.py     inferenza, soglie, a contrario, orizzonte, funzioni di Pietro
 │   ├── colab/
-│   │   └── MARCS_colab.ipynb       stesse funzioni dei due script, copiate uguali
-│   └── checkpoints/                OUTPUT del training (fuori da git)
+│   │   ├── genera_notebook.py      rigenera il notebook dai sei file (non si modifica a mano)
+│   │   └── MARCS_colab.ipynb       le stesse funzioni dei sei file, nello stesso ordine
+│   └── checkpoints/                OUTPUT del training (in git solo i file piccoli, vedi .gitignore)
 │       ├── 300s/                   modello v1 (6 feature, senza config.json)
-│       └── <CADENCE>s_<MODEL_TAG>/ es. 300s_v2, 300s_v3
-│           ├── config.json         feature, statistiche, pavimenti sigma, iperparametri
+│       └── <cartella>/             es. 300s_v3, 300s_v9c_36 (default <cadenza>s_<variante>)
+│           ├── config.json         feature, statistiche, pavimenti sigma, iperparametri, pezzi accesi
+│           ├── dati_usati.json     sequenze usate, comando lanciato, commit del codice, Config
 │           ├── normalization_stats.json
+│           ├── tabella_corrente.npz  (dalla v9) la tabella usata dal modello
+│           ├── partenza.json       il modello prima del training, valutato in validazione
 │           ├── dataset_info_{training,validation}.json   finestre tenute/scartate
-│           ├── sequences.npz, sequences_validation.npz
-│           ├── training_log.csv    loss di training e di validazione per epoca
+│           ├── sequences.npz, sequences_validation.npz   (solo se le sequenze sono sue)
+│           ├── training_log.csv    perdite di training e validazione, errori di previsione, per epoca
 │           ├── last_epoch.json     per riprendere (anche epoca migliore e learning rate)
 │           ├── soglie.json         soglie per cella (scritte dal notebook)
 │           └── weights/weights_epochNNN.weights.h5 + weights_best.weights.h5
 │
 ├── valutazione/                    VERIFICA DEI MODELLI
-│   ├── verifica_inferenza.py       v1, v2, v3: loss per gruppo, punto dopo, previsione a 1 h
-│   ├── test_anomalie.py            soglie + a contrario su anomalie inserite a mano
+│   ├── verifica_inferenza.py       loss per gruppo, punto dopo, previsione a 1 h
+│   ├── test_anomalie.py            soglie + a contrario + orizzonte su anomalie inserite a mano
+│   ├── rilevamento_per_tipo.py     falsi allarmi e anomalie prese per tipo e lunghezza di nave
+│   ├── errori_per_tipo.py          errori di previsione (modello e "va dritta") per tipo e lunghezza di nave
 │   ├── confronto_finestre.py       finestre consecutive contro finestra scorrevole
+│   ├── visore_inferenza.py         pagina HTML con tracce, previsioni e anomalie (visore/)
 │   └── risultati/<CADENCE>s/       json dei risultati (+ sequenze in cache .npz, fuori da git)
+│
+├── esperimenti/                    ARCHIVIO: gli script delle prove e i loro risultati (LEGGIMI.md)
 │
 ├── test/
 │   ├── test_marcs.py               test unitari (unittest) di script, inferenza e notebook
@@ -176,13 +204,17 @@ Illegal_Fishing_Detector/
     │   ├── download_ais.py         STEP 1
     │   ├── clean_ais.py            STEP 2
     │   ├── merge_ais.py            STEP 2.5
-    │   └── resample.py             STEP 3
+    │   ├── resample.py             STEP 3
+    │   ├── colonne_extra.py        colonne AIS in più (tipo e lunghezza della nave, stato, ...) per v10
+    │   ├── sequenze_mmsi.py        MMSI e ora di ogni punto delle sequenze della v3
+    │   └── sequenze_extra.py       colonne in più allineate alle sequenze della v3 (300s_extra/)
     ├── colab/
     │   └── MARCS_dataset_colab.ipynb   (self-contained, tutti gli step)
     ├── dataset_completo/           INPUT raw
     └── dataset_pulito/             OUTPUT
         ├── 30s/{training,validation}/  6 block per split (base)
-        └── {60..300}s/{training,validation}/  derivati dal 30s
+        ├── {60..300}s/{training,validation}/  derivati dal 30s
+        └── 300s_extra/             colonne in più delle sequenze della v3 (solo per le v10)
 ```
 
 **Simmetria**: `training/` e `dataset_dnmk/` hanno la stessa struttura interna
@@ -470,6 +502,27 @@ Trade-off: cadenze fini = più ping = più sequenze = training più lungo ma
 modello più ricco. Cadenze grosse = meno sequenze, training rapido, ma ogni
 ping rappresenta più tempo (più "salto" da prevedere).
 
+### 5.7 Colonne della nave (solo per le varianti v10)
+
+I CSV puliti hanno solo ora, MMSI, posizione, SOG e COG. Le v10 vogliono anche
+tipo e lunghezza della nave: tre script in `dataset_dnmk/locale/` li prendono
+dai file giornalieri grezzi della DMA e li allineano alle sequenze della v3. Si
+lanciano una volta, in quest'ordine:
+
+```bash
+python dataset_dnmk/locale/colonne_extra.py --parallelo 4   # scarica i 66 giorni dei 6 blocchi (~600 MB di zip al giorno, cancellati dopo l'uso)
+python dataset_dnmk/locale/sequenze_mmsi.py                 # MMSI e ora di ogni punto delle sequenze della v3 (controlla che siano identiche)
+python dataset_dnmk/locale/sequenze_mmsi.py --test          # lo stesso per le sequenze del test delle anomalie (valutazione)
+python dataset_dnmk/locale/sequenze_extra.py                # colonne in più nello stesso ordine delle sequenze
+```
+
+Uscita in `dataset_dnmk/dataset_pulito/300s_extra/` (fuori da git):
+`navi.csv` (una riga per nave: tipo, classe, lunghezza, larghezza),
+`sequenze_extra_{training,validation}.npz` (tipo, categoria e lunghezza per
+sequenza; stato, ROT, prua, pescaggio e destinazione per punto) e
+`sequenze_mmsi_*.npz`. Il training legge le colonne con
+`dati.leggi_colonne_nave`, l'inferenza con `dati.leggi_navi` (§6.2, §14).
+
 ---
 
 ## 6. Pipeline training
@@ -479,6 +532,8 @@ distribuzione di sequenze AIS.
 
 **Input al modello**: sequenze `(N, seq_len=32, 8_features)` normalizzate
 z-score, con maschera `(N, seq_len)` per indicare i passi reali vs. padding.
+Nelle varianti v10 a ogni punto si attaccano anche le 11 colonne della nave
+(§6.5).
 
 **8 feature** per ogni ping (v2, `FEATURE_ORDER`):
 - `Latitude, Longitude` (z-score)
@@ -499,43 +554,130 @@ valgono 0 e restano fuori dalle statistiche (`FEATURES_FROM_PREVIOUS`).
 ping data la storia. Usabili per (a) plausibilità di una traiettoria osservata,
 (b) campionamento della traiettoria futura.
 
-### 6.1 Pipeline simmetrica locale + Colab
+### 6.1 Il codice: un file per argomento, locale + Colab
 
-`solo_training_locale/train_in_locale.py` e `colab/MARCS_colab.ipynb`: stesse
-funzioni, stessa logica, stessi nomi file. Cambiano solo install dipendenze
-(TF preinstallato in locale; `pip install` su Colab) e path
-(cartella del repository, calcolata dal percorso dello script, vs.
-`/content/drive/MyDrive/marcs/...`).
+Il training sta in `training/solo_training_locale/`, diviso per argomento (ogni
+file si apre con una spiegazione di cosa fa e perché):
+
+| File | Cosa contiene |
+|---|---|
+| `dati.py` | dai CSV alle sequenze: feature, ormeggio, salti impossibili, finestre, statistiche e normalizzazione; colonne della nave (v10) |
+| `tabella_corrente.py` | la tabella "dove girano le navi" (base del modello dalla v9): costruzione dalle sequenze, file, ricerca |
+| `modello.py` | la VRNN: pavimento della sigma, MLP e distribuzioni, `VRNNCell` con base, tabella, fiducia e nave; costruzione e caricamento |
+| `allenamento.py` | perdita (ELBO + perdita a più passi), passo di training, validazione, errori di previsione, ciclo delle epoche |
+| `train_in_locale.py` | `Config`, `VARIANTI`, `config.json` del modello, preparazione di sequenze e tabella, opzioni da terminale, `main` |
+| `inferenza_locale.py` | punteggi, soglie, a contrario, orizzonte, funzioni di Pietro (§14) |
+
+`train_in_locale.py` riesporta i nomi degli altri file: chi faceva
+`import train_in_locale as til` (inferenza, valutazione, test) continua a
+trovare `til.FEATURE_ORDER`, `til.window_to_raw_sequence`, ecc.
+
+Il notebook `colab/MARCS_colab.ipynb` **non si modifica a mano**: si rigenera
+con
+
+```bash
+python training/colab/genera_notebook.py
+```
+
+che prende dai sei file i blocchi segnati `# === [notebook: titolo] ===` (una
+cella per blocco, nello stesso ordine) e ci mette intorno le celle di Colab
+(installazione, Drive, percorsi, esempi). Notebook e script hanno quindi per
+costruzione le stesse funzioni, e `test/test_marcs.py` lo controlla. Cambiano
+solo l'installazione delle dipendenze (`pip install` su Colab) e i percorsi
+(cartella del repository, calcolata dal percorso dello script, contro
+`/content/drive/MyDrive/marcs/...`). Su Colab il training si lancia con le
+stesse opzioni del terminale: `main(["--variante", "v9c", "--sequenze", "300s_v3"])`.
 
 ### 6.2 Input
 
 I `block_*_clean_<N>s.csv` prodotti dalla pipeline dataset. Già **ordinati per
 `(MMSI, Timestamp)`** e **filtrati con `MIN_POINTS = 32`**.
 
-### 6.3 Parametrizzazione: una sola leva
+Le sequenze si costruiscono dai CSV una volta sola e si salvano nella cartella
+del modello (`sequences.npz`, `sequences_validation.npz`,
+`normalization_stats.json`). Con `--sequenze 300s_v3` si riusano quelle di un
+altro modello: tutti i modelli dalla v3 alla v10c usano le sequenze di
+`300s_v3`, quindi gli stessi dati.
 
-```python
-CADENCE_SEC = 30   # 30 / 60 / 90 / 120 / 150 / 180 / 210 / 240 / 270 / 300
+Le colonne della nave (v10) vengono da
+`dataset_dnmk/dataset_pulito/300s_extra/` (`sequenze_extra_*.npz`, stesso ordine
+delle sequenze di `300s_v3`; `navi.csv` per l'inferenza), scritte dagli script
+`colonne_extra.py`, `sequenze_mmsi.py` e `sequenze_extra.py` di
+`dataset_dnmk/locale/` (§5).
+
+### 6.3 Varianti e opzioni da terminale
+
+Ogni versione del modello è una **variante dello stesso codice**: la stessa rete
+con dei pezzi accesi. Le varianti sono nel dizionario `VARIANTI` di
+`train_in_locale.py`, e ognuna è la precedente con un pezzo in più:
+
+| Variante | Pezzi accesi | Cosa aggiunge |
+|---|---|---|
+| `v3` | nessuno | la rete del codice iniziale con i fix v2–v3 |
+| `v4` | `base_generativa="dritta"` | il generativo parte dalla regola "va dritta" e la rete impara la correzione |
+| `v5` | `base_generativa="dritta_tempo"` | ... con l'ora vera del ping nuovo |
+| `v6` | + `lambda_passi=1` | perdita a più passi: la previsione a 1 ora entra nella perdita |
+| `v9` | + `tabella_corrente` | la base segue la tabella corrente invece di andare dritta |
+| `v9c` | + `fiducia` | la rete decide punto per punto quanto fidarsi della tabella (**default**) |
+| `v10` | + `colonne_nave`, `gruppi_tabella` = tutti | tipo e lunghezza della nave in ingresso, una tabella per gruppo di navi |
+| `v10b` | `gruppi_tabella` = merci e cisterne, passeggeri | tabella per gruppo solo dove aiuta |
+| `v10c` | + `verso_unica=10` | le caselle del gruppo con pochi punti tirate verso la tabella unica |
+
+Le opzioni scelgono la variante e, se serve, cambiano un pezzo alla volta
+(`--help` le elenca tutte):
+
+```bash
+# variante, cartella del modello, sequenze già fatte
+python training/solo_training_locale/train_in_locale.py --variante v9c --sequenze 300s_v3 --cartella 300s_v9c_zero
+# fine-tuning: parte dai pesi di un altro modello (i pezzi nuovi partono spenti)
+python training/solo_training_locale/train_in_locale.py --variante v10c --da 300s_v9c_36 --sequenze 300s_v3 \
+    --lr 5e-5 --epoche 12 --pazienza 3 --lr-pazienza 2 --cartella 300s_v10c
+# una variante con un pezzo cambiato (qui la v9c senza fiducia)
+python training/solo_training_locale/train_in_locale.py --variante v9c --no-fiducia --sequenze 300s_v3 --cartella prova
+# prova veloce che tutto giri
+python training/solo_training_locale/train_in_locale.py --variante v10c --sequenze 300s_v3 --max-sequenze 2000 --epoche 1 --cartella prova_v10c
 ```
 
-Da questa riga derivano automaticamente:
+| Opzione | Cosa fa |
+|---|---|
+| `--variante` | una delle varianti (default `v9c`) |
+| `--cartella` | cartella del modello in `training/checkpoints` (default `<cadenza>s_<variante>`) |
+| `--cadenza` | cadenza dei dati (default 300) |
+| `--sequenze` | cartella con sequenze e statistiche già fatte (es. `300s_v3`); senza, si costruiscono dai CSV nella cartella del modello |
+| `--da`, `--pesi-da` | fine-tuning dai pesi di quel modello (`best` o numero dell'epoca) |
+| `--base`, `--tabella`, `--fiducia`, `--colonne-nave`, `--gruppi-tabella`, `--verso-unica`, `--lambda-passi` | accendono o spengono un pezzo (`--no-tabella`, `--no-fiducia`, ...) |
+| `--epoche`, `--lr`, `--pazienza`, `--lr-pazienza`, `--lr-min`, `--batch`, `--seme` | training (§7) |
+| `--max-sequenze` | solo le prime N sequenze (prove) |
 
-```python
-MODEL_TAG      = "v3"     # versione del modello: cartella separata da v1 e v2
-CSV_INPUT_DIR  = f"{DATASET_BASE}/{CADENCE_SEC}s/training"
-CSV_VALID_DIR  = f"{DATASET_BASE}/{CADENCE_SEC}s/validation"
-CHECKPOINT_DIR = f"{CHECKPOINT_BASE}/{CADENCE_SEC}s_{MODEL_TAG}"
-WEIGHTS_DIR    = f"{CHECKPOINT_DIR}/weights"
-STATS_PATH     = f"{CHECKPOINT_DIR}/normalization_stats.json"
-CONFIG_PATH    = f"{CHECKPOINT_DIR}/config.json"
-NPY_PATH       = f"{CHECKPOINT_DIR}/sequences.npz"
-NPY_VALID_PATH = f"{CHECKPOINT_DIR}/sequences_validation.npz"
-LOG_PATH       = f"{CHECKPOINT_DIR}/training_log.csv"
-```
+Le combinazioni che non hanno senso (per esempio la fiducia senza la tabella)
+si fermano subito con un messaggio (`controlla_config`). `CADENCE_SEC` e
+`MODEL_TAG` in cima a `train_in_locale.py` sono solo i valori di default di
+`--cadenza` e `--variante`.
 
-→ Training a cadenze diverse vivono in cartelle isolate, niente sovrascritture.
+**Come sono stati fatti i modelli in `training/checkpoints`** (tutti sulle
+sequenze di `300s_v3`; i comandi rifanno la stessa ricetta con il codice di
+oggi):
+
+| Modello | Ricetta | Comando |
+|---|---|---|
+| `300s_v3` | da zero, lr 1e-4, 40 epoche (migliore la 40) | `--variante v3 --cartella 300s_v3` |
+| `300s_v4` | da zero, lr 1e-4; il log finisce all'epoca 31, che è anche la migliore | `--variante v4 --sequenze 300s_v3 --epoche 31 --cartella 300s_v4` |
+| `300s_v5` | da zero, lr 1e-4, 40 epoche (migliore la 38) | `--variante v5 --sequenze 300s_v3 --cartella 300s_v5` |
+| `300s_v6` | dalla v5 epoca 28, lr 5e-5, 12 epoche | `--variante v6 --da 300s_v5 --pesi-da 28 --sequenze 300s_v3 --lr 5e-5 --epoche 12 --pazienza 3 --lr-pazienza 2 --cartella 300s_v6` |
+| `300s_v9c` | dalla v5 epoca 28, lr 5e-5, 12 epoche | `--variante v9c --da 300s_v5 --pesi-da 28 --sequenze 300s_v3 --lr 5e-5 --epoche 12 --pazienza 3 --lr-pazienza 2 --cartella 300s_v9c` |
+| `300s_v9c_lungo`, `_36`, `_48` | la `300s_v9c` continuata fino a 24, 36 e 48 epoche (copia della cartella, poi ripresa) | il comando della `300s_v9c` con `--epoche 24` (36, 48) su una copia della cartella: riprende da `last_epoch.json` |
+| `300s_v10`, `v10b`, `v10c` | dalla v9c 36, lr 5e-5, 12 epoche | `--variante v10c --da 300s_v9c_36 --sequenze 300s_v3 --lr 5e-5 --epoche 12 --pazienza 3 --lr-pazienza 2 --cartella 300s_v10c` |
+| `300s_v9c_zero` | v9c **da zero**, lr 1e-4, fino a 60 epoche | `--variante v9c --sequenze 300s_v3 --epoche 60 --cartella 300s_v9c_zero` |
+
+Il modello consigliato oggi è la **v9c** (`300s_v9c_36`; il confronto con la
+v9c allenata da zero è nel resoconto). Le v10 usano il tipo di nave: sul totale
+la v10c rileva un po' di più, ma sulla pesca, che è il nostro caso d'uso, perde
+salti (resoconto §10.20 e seguenti).
 
 ### 6.4 Funzioni di pipeline dati
+
+Stanno in `dati.py` (le ultime due in `allenamento.py` e in `train_in_locale.py` /
+`modello.py`).
 
 - **`list_block_files(csv_dir)`** — sorted glob dei `block_*_clean_*.csv` nella
   cartella scelta.
@@ -565,13 +707,16 @@ LOG_PATH       = f"{CHECKPOINT_DIR}/training_log.csv"
   generativo da unità fisiche (`SIGMA_FLOOR_PHYS`: 500 m per Lat/Lon, 10 m per
   dN/dE, 0.1 nodi per SOG, 0.01 per COG, 5 s per delta_t) a unità normalizzate.
   Impedisce al modello di "barare" stringendo la sigma sotto il rumore del dato.
-- **`train_from_npy(npy_path, trainer, epochs, ..., valid_npy_path, early_stop_patience, lr_patience, lr_min)`** —
-  training vero. Shuffle per epoca, a ogni epoca loss di validazione
-  (`evaluate_npy`), `weights_best` quando migliora, learning rate dimezzato dopo
-  `lr_patience` epoche senza miglioramento, stop dopo `early_stop_patience`.
+- **`allena(allenatore, cartella, training, validazione, epoche, pazienza, lr_pazienza, lr_min, ...)`**
+  (`allenamento.py`) — training vero. Ordine dei lotti diverso a ogni epoca
+  (uguale se si rilancia); a ogni epoca ELBO e perdita a più passi su tutta la
+  validazione ed errori di previsione a 30 minuti e a 1 ora contro "va dritta";
+  `weights_best` quando il totale in validazione migliora, learning rate
+  dimezzato dopo `lr_pazienza` epoche senza miglioramento, stop dopo `pazienza`.
   Salva pesi dopo ogni epoca, scrive log e `last_epoch.json`. **Resume
-  automatico** all'epoca successiva (con epoca migliore e learning rate).
-- **`model_config_dict` / `load_model_config` / `build_model_from_config`** —
+  automatico** all'epoca successiva (con epoca migliore e learning rate). Prima
+  della prima epoca valuta il modello di partenza (`partenza.json`).
+- **`config_completa` / `load_model_config` / `build_model_from_config`** —
   `config.json` col modello: feature, statistiche, pavimenti di sigma, filtro
   ormeggio, iperparametri. Chi carica il modello lo ricostruisce da lì, senza
   ricopiare a mano le costanti (per il v1, che non ha `config.json`, valgono i
@@ -603,11 +748,17 @@ LOG_PATH       = f"{CHECKPOINT_DIR}/training_log.csv"
     quanto fidarsi della tabella (0 = va dritta, 1 = segue la tabella), con
     un numero per posizione e spostamento e uno per la COG. Nelle previsioni
     la fiducia è fissa a 1 (`fiducia_previsione`).
-  - La v9c già allenata si carica e si usa con questi script e con il
-    notebook. Allenarla con `train_in_locale.py` o su Colab non si può
-    ancora (resoconto, §10.12, punto 4).
-- **Trainer**: `VRNNTrainer.train_step` `@tf.function`, clipping **globale** 5.0
-  (`tf.clip_by_global_norm`), Adam `lr=1e-4`; `eval_step` per la validazione.
+  - v10 (`colonne_nave`): tipo e lunghezza della nave entrano nella rete come
+    11 colonne attaccate a ogni punto (gruppo, categoria a una colonna per
+    tipo, lunghezza in scala logaritmica con 400 m come massimo, "lunghezza
+    nota"); con `gruppi_tabella` la tabella corrente è separata per gruppo di
+    navi (pesca, merci e cisterne, passeggeri, altre). Esempio: peschereccio di
+    24 m → `colonne_nave_da_ais("Fishing", 24.0)`.
+  - Tutte le varianti si allenano con `train_in_locale.py` e su Colab (§6.3) e
+    si caricano con `inferenza_locale.carica_modello`.
+- **Allenatore** (`allenamento.py`): `train_step` `@tf.function`, perdita
+  ELBO + `lambda_passi` × perdita a più passi (§8), clipping **globale** 5.0
+  (`tf.clip_by_global_norm`), Adam `lr=1e-4`; `valuta` per la validazione.
 - **Config default**: `data_dim=8, seq_len=32, batch=32, latent=32, epochs=40`
   (massimo, con stop anticipato).
 
@@ -616,15 +767,16 @@ più fini richiedono più tempo.
 
 ### 6.6 Flusso di esecuzione
 
+`main()` di `train_in_locale.py` (lo stesso nel notebook):
+
 ```
-1. carica config (CADENCE_SEC, MODEL_TAG + path derivati)
-2. resume: legge last_epoch.json se esiste
-3. STEP 1/3: prepare_npz(training)    → sequences.npz + normalization_stats.json
-             prepare_npz(validazione) → sequences_validation.npz (stats del training)
-             (una volta sola; i conteggi in dataset_info_*.json)
-4. config.json (feature, statistiche, pavimenti sigma, iperparametri)
-5. STEP 2/3: build_model_from_config (+ load pesi se resume)
-6. STEP 3/3: train_from_npy (loop epoche, validazione, weights_best, stop anticipato)
+1. opzioni da terminale -> Config della variante (controlla_config ferma le combinazioni senza senso)
+2. dati: sequenze di training e validazione + statistiche (dai CSV la prima volta, o da --sequenze);
+         colonne della nave se la variante le usa
+3. tabella corrente (se la variante la usa): costruita una volta dalle sequenze di training e salvata
+4. modello: build_model_from_config; pesi dall'ultima epoca (resume), da --da (fine-tuning) o da zero
+5. config.json, normalization_stats.json, dati_usati.json accanto ai pesi
+6. allena: epoche, validazione, weights_best, learning rate, stop anticipato
 ```
 
 ### 6.7 Filtro `MAX_DELTA_T_SECONDS = 3600`
@@ -644,31 +796,74 @@ corrisponde a movimento reale.
 
 ### 6.8 Output del training
 
-Tutto sotto `training/checkpoints/` (parametrizzato per cadenza):
+Tutto sotto `training/checkpoints/<cartella>/`:
 
 ```
-training/checkpoints/<N>s_<MODEL_TAG>/
-├── config.json                 tutto quello che serve per ricostruire il modello
+training/checkpoints/<cartella>/
+├── config.json                 tutto quello che serve per ricostruire il modello (feature, statistiche,
+│                               pavimenti, iperparametri, pezzi accesi, variante, modello di partenza)
+├── dati_usati.json             sequenze usate, colonne della nave, comando lanciato, commit del codice, Config
 ├── normalization_stats.json    media/std delle 8 feature
-├── dataset_info_training.json  finestre tenute / scartate (gap, ormeggiate)
+├── tabella_corrente.npz        (dalla v9) la tabella corrente del modello
+├── partenza.json               il modello prima del training valutato in validazione
+├── dataset_info_training.json  finestre tenute / scartate (gap, ormeggiate), se le sequenze sono sue
 ├── dataset_info_validation.json
-├── sequences.npz               sequenze di training (N, seq_len, features) + mask
-├── sequences_validation.npz    sequenze di validazione
-├── training_log.csv            epoch, loss, recon/kl, steps, time, val_loss, val_recon/kl, learning_rate
+├── sequences.npz               sequenze di training (N, seq_len, features) + mask, se sono sue
+├── sequences_validation.npz    sequenze di validazione, se sono sue
+├── training_log.csv            una riga per epoca (§8)
 ├── last_epoch.json             ultima epoca, epoca migliore, learning rate (per resume)
 └── weights/
     ├── weights_epochNNN.weights.h5  (uno per epoca)
     └── weights_best.weights.h5      (epoca migliore in validazione)
 ```
 
-Tutto isolato per cadenza: 30s e 60s convivono senza conflitti.
+`dati_usati.json` dice con che codice è stato fatto il modello: il commit
+(`"commit": "abc1234"`, con `" + modifiche"` se il codice del training non era
+quello del commit) e la cartella da cui è partito. Per un training lungo si
+lancia da una copia del codice (`training/in_corso_<nome>/`, fuori da git):
+TensorFlow rilegge i file `.py` quando ricostruisce i grafi, quindi modificare il
+codice mentre il training gira potrebbe cambiarlo a metà.
+
+In git vanno solo i file piccoli di ogni modello (configurazione, statistiche,
+tabella, log, `weights_best`); sequenze e pesi di ogni epoca restano fuori
+(`.gitignore`).
+
+### 6.9 Cosa cambia rispetto al codice iniziale
+
+Il codice iniziale è quello del commit `367e550` ("Aggiunta pipeline AIS:
+dataset + training VRNN"), con cui è stato allenato il modello v1
+(`training/checkpoints/300s`).
+
+**La rete è la stessa**: LSTM da 64, latente da 32, MLP `[64, 64]`, prior,
+posterior e generativo normali, come GeoTrackNet. Cambia quello che le si dà da
+imparare e come la si allena.
+
+| Cosa | Codice iniziale (v1) | Oggi | Versione | Perché |
+|---|---|---|---|---|
+| Navi ormeggiate | tutte nel training | le finestre ormeggiate (entro 30 m e sotto 0,5 nodi) escono | v2 | erano il 55% delle sequenze e prendevano i punteggi migliori |
+| Feature | 6 (posizione, SOG, COG, delta_t) | 8: in più dN e dE, i metri percorsi | v2 | 1 km di errore sulla posizione assoluta pesava quasi zero |
+| Sigma minima del generativo | 1e-4 normalizzato per tutte | pavimento in unità fisiche (500 m, 10 m, 0,1 nodi, ...) | v2 | una nave ferma prendeva punteggi altissimi |
+| Statistiche | da tutte le righe dei CSV | dalle sequenze tenute | v2 | stesse finestre che vede il modello |
+| Clipping del gradiente | tensore per tensore | sulla norma globale | v2 | training instabile (crollo all'epoca 29) |
+| Validazione | nessuna, 40 epoche fisse | a ogni epoca, `weights_best`, learning rate / 2, stop anticipato | v2 | l'epoca 40 del v1 era peggio della 20 |
+| Configurazione | costanti ricopiate a mano | `config.json` accanto ai pesi | v2 | chi carica il modello lo ricostruisce uguale |
+| Salti impossibili | dentro | i punti oltre 50 nodi andata e ritorno escono | v3 | errori AIS |
+| Previsione del punto nuovo | la rete da sola | la rete corregge una base: "va dritta" (v4, v5 con l'ora vera), poi la tabella corrente con la fiducia (v9c) | v4–v9c | a 1 ora la rete da sola sbagliava più di "va dritta"; la v9c sbaglia il 36% meno di "va dritta" (1.457 m contro 2.282) |
+| Perdita | solo ELBO (il punto dopo) | ELBO + perdita a più passi (la previsione a 1 ora) | v6, v9c | da sola la previsione derivava |
+| Tipo di nave | no | 11 colonne della nave e tabella per gruppo | v10 (non usata di default) | sulla pesca non aiuta (§6.3) |
+| Codice | uno script e il notebook copiato a mano | un file per argomento, varianti da terminale, notebook generato | — | si capisce cosa fa ogni pezzo e si rifà ogni modello con un comando |
+
+I problemi misurati sul v1 e i fix della v2 sono in `PROGETTO_V2.md`; le prove
+dalla v4 alla v10c in `RESOCONTO_LAVORO_AUTONOMO.md`.
 
 ---
 
 ## 7. Hyperparameter
 
-Tutti definiti nella dataclass `Config` (cella 9 del notebook /
-`train_in_locale.py`).
+Tutti definiti nella dataclass `Config` di `train_in_locale.py` (cella
+"Config" del notebook). I valori di default sono quelli del codice iniziale con
+i fix v2–v3; le `VARIANTI` (§6.3) accendono i pezzi e le opzioni da terminale
+cambiano i valori del training.
 
 | Parametro | Default | Cosa fa | Quando modificarlo |
 |---|---|---|---|
@@ -690,13 +885,32 @@ Tutti definiti nella dataclass `Config` (cella 9 del notebook /
 | `lr_min` | 1e-5 | learning rate minimo dopo i dimezzamenti | |
 | `val_batch_size` | 512 | batch per la loss di validazione | abbassa se la RAM non basta |
 | `latent_sigma_min` | 1e-4 | sigma minima di prior e posterior (il generativo usa `SIGMA_FLOOR_PHYS`) | |
-| `print_every` | 50 | ogni quanti step stampare metriche live | cosmetico |
+| `print_every` | 1000 | ogni quanti step stampare metriche live | cosmetico |
 | `seed` | 42 | seed RNG (TF + numpy + shuffle) | per riproducibilità; cambia per ensembling |
 | `chunksize` | 5_000_000 | righe per chunk in `pd.read_csv` durante stats e build_sequences | abbassa se la RAM esplode |
+| `n_errori` | 12000 | sequenze di validazione per gli errori di previsione a ogni epoca | |
+
+Pezzi del modello e della perdita (accesi dalle varianti, §6.3):
+
+| Parametro | Default | Opzione | Cosa fa |
+|---|---|---|---|
+| `base_generativa` | `None` | `--base` | `"dritta"` (v4), `"dritta_tempo"` (v5 in poi): il generativo parte dalla regola "va dritta" |
+| `tabella_corrente` | `False` | `--tabella` | la base segue la tabella corrente (v9) |
+| `fiducia` | `False` | `--fiducia` | la rete decide quanto fidarsi della tabella (v9c) |
+| `colonne_nave` | `False` | `--colonne-nave` | 11 colonne della nave in ingresso (v10) |
+| `gruppi_tabella` | `None` | `--gruppi-tabella` | gruppi di navi con tabella propria; `None` = tabella unica |
+| `verso_unica` | `None` | `--verso-unica` | K: le caselle del gruppo con pochi punti tirate verso la tabella unica (v10c, K = 10) |
+| `nascosti_nave` | 32 | | neuroni dell'MLP della nave |
+| `lambda_passi` | 0.0 | `--lambda-passi` | peso della perdita a più passi (1.0 dalla v6) |
+| `origini` | (11, 19) | | punti da cui parte la previsione a più passi |
+| `passi` | 12 | | passi previsti (12 × 5 min = 1 ora) |
+| `scala_m` | 1000.0 | | la perdita a più passi è log(1 + errore / scala_m) |
 
 **Quanti step per epoch?** Dipende dalle sequenze totali:
 `steps = floor(N_sequenze / batch_size)`. Per il v2 a 300s: 392.797 sequenze
-→ 12.274 step, circa 7 minuti per epoca su Mac Apple Silicon (CPU).
+→ 12.274 step, circa 7 minuti per epoca su Mac Apple Silicon (CPU). Le varianti
+con la perdita a più passi (v6 in poi) sulle sequenze della v3 (392.144) fanno
+12.254 step per epoca: la v9c circa 5–10 minuti per epoca in locale (Mac, CPU), le v10 circa 8–13.
 
 Costanti fuori da `Config` (in cima allo script, salvate in `config.json`):
 `MOORED_RADIUS_M = 30`, `MOORED_SOG_MAX = 0.5`, `SIGMA_FLOOR_PHYS`,
@@ -734,19 +948,42 @@ di **passi validi** (dove `mask=1`). Garantisce loss confrontabile tra batch.
 "regolarizzata" (β-VAE). Con `β < 1` si penalizza meno la latente e si
 privilegia la ricostruzione fedele.
 
+### Perdita a più passi (v6 in poi)
+
+Con il solo ELBO il modello impara bene il punto dopo, ma lasciato andare da
+solo la previsione deriva (sulle navi dritte rallentava: dopo 4 ore aveva fatto
+il 77% della strada vera). Dalla v6 la perdita è
+
+```
+loss = -ELBO + lambda_passi · passi
+```
+
+dove `passi` si calcola così: dai punti 11 e 19 di ogni sequenza il modello
+prevede da solo i 12 passi dopo (1 ora a 300 s), con il latente medio, la
+fiducia della tabella fissa a 1 e le ore vere dei ping, e si paga
+`log(1 + errore / 1 km)` sulla posizione a ogni passo. Il logaritmo fa pesare un
+errore che passa da 100 a 200 m quanto uno da 5 a 10 km, quindi contano tutte le
+navi. Esempio: errore a 1 ora di 1 km → log(2) = 0,69; di 3 km → log(4) = 1,39.
+La migliore epoca si sceglie sul totale in validazione (`-ELBO + lambda · passi`).
+
 ### Format di `training_log.csv`
 
-Una riga per epoch, append-only:
+Una riga per epoca, append-only (formato dei modelli fatti con il codice di
+oggi; v1–v5 hanno il formato di prima, con `loss`, `recon_loss`, `kl_loss`,
+`val_loss`, ...):
 
 | Colonna | Esempio | Significato |
 |---|---|---|
-| `epoch` | 7 | epoch completata |
-| `loss` | -2.83 | `-recon + β·kl` medio sull'epoch (più negativo = meglio) |
-| `recon_loss` | -3.20 | `-recon` medio (più negativo = meglio) |
-| `kl_loss` | 0.37 | `kl` medio (deve essere > 0, idealmente 0.5-5) |
-| `steps` | 13854 | step totali completati nell'epoch |
-| `epoch_time_min` | 4.32 | tempo wall-clock dell'epoch in minuti |
-| `timestamp` | `2026-05-21 14:32:18` | quando l'epoch è finita |
+| `epoch` | 7 | epoca completata |
+| `loss` | -17.31 | perdita media di training (`-ELBO + lambda · passi`; più bassa = meglio) |
+| `elbo` | -17.86 | `-ELBO` medio di training |
+| `passi` | 0.55 | perdita a più passi media di training (0 senza `lambda_passi`) |
+| `val_elbo`, `val_passi`, `val_totale` | -17.83, 0.56, -17.27 | le stesse su tutta la validazione; `val_totale` sceglie `weights_best` |
+| `err6_modello`, `err6_regola` | 533.2, 616.0 | errore mediano di posizione a 30 minuti (6 passi), in metri, del modello e di "va dritta", su 12.000 sequenze di validazione |
+| `err12_modello`, `err12_regola` | 1456.9, 2282.4 | lo stesso a 1 ora (12 passi) |
+| `learning_rate` | 5.000e-05 | learning rate durante l'epoca |
+| `epoch_time_min` | 7.05 | durata dell'epoca in minuti |
+| `timestamp` | `2026-11-09 02:29:09` | quando l'epoca è finita |
 
 ---
 
@@ -766,10 +1003,19 @@ Una riga per epoch, append-only:
   `training/checkpoints/300s_v2`, inferenza e anomalie in
   `inferenza_locale.py` e nel notebook, verifica in `valutazione/`, test in
   `test/` (risultati in `PROGETTO_V2.md`, sezione "Risultati")
+- ✅ v3 (filtro dei salti impossibili), v4–v9c (base del generativo, perdita a
+  più passi, tabella corrente con fiducia), punteggio a orizzonte e buchi nel
+  segnale; v10–v10c (tipo di nave) provate e non scelte (resoconto)
+- ✅ Codice del training diviso per argomento, varianti da terminale, notebook
+  Colab generato dagli script (§6.1–6.3); ogni modello in
+  `training/checkpoints` si rifà con un comando
+- ✅ Colonne AIS in più (tipo, lunghezza, stato, ROT, prua, pescaggio,
+  destinazione) sulle sequenze della v3 (`dataset_dnmk/dataset_pulito/300s_extra/`)
 
 ### Da fare
 
-1. **(Opzionale) Riconoscimento trawler** come modulo specializzato
+1. **Regole sulla pesca illegale** (fase 3): da discutere con Pietro
+2. **(Opzionale) Riconoscimento trawler** come modulo specializzato
 
 ### Decisioni aperte
 
@@ -1030,10 +1276,11 @@ learning rate: clipping globale, validazione a ogni epoca con
 3. KL annealing: `β = min(1.0, epoch / 10.0)`
 4. Early stopping con patience=5 su val_loss
 
-### `last_epoch.json` esiste ma `cfg.epochs == last_epoch` → niente training
+### `last_epoch.json` esiste ma l'ultima epoca è già `--epoche` → niente training
 
-Lo script vede che hai già completato tutte le epoch programmate. Alza
-`Config.epochs` per riprendere dal punto in cui eri.
+Lo script vede che hai già completato tutte le epoche programmate. Rilancia lo
+stesso comando con `--epoche` più alto per riprendere dal punto in cui eri
+(così sono state fatte la v9c 24, 36 e 48, §6.3).
 
 ### RAM esplode durante `build_sequences_from_csvs`
 
@@ -1051,12 +1298,23 @@ Se l'errore è `Layer 'lstm_cell_1' expected 3 variables, but received 0`, i
 pesi sono stati salvati con l'altro Keras (Keras 3 in locale, tf-keras su
 Colab): caricarli con `carica_pesi` di `inferenza_locale.py` (§11).
 
-### Il training si pianta con `missing 1 required positional argument: 'loss_module'`
+### Il training si pianta con un errore strano dopo una modifica al codice
 
-È successo modificando `train_in_locale.py` **mentre il training girava**:
-`tf.function` rilegge il file sorgente quando traccia le funzioni, e se le
-righe si sono spostate prende il codice sbagliato. Non modificare lo script
-durante un training; rilanciando riprende dall'ultima epoca salvata.
+Esempio: `missing 1 required positional argument: 'loss_module'`. È successo
+modificando lo script **mentre il training girava**: `tf.function` rilegge il
+file sorgente quando ritraccia le funzioni, e se le righe si sono spostate
+prende il codice sbagliato. Per un training lungo si lancia da una copia del
+codice, così i file del repository restano modificabili:
+
+```bash
+mkdir -p training/in_corso_v9c_zero
+cp training/solo_training_locale/{dati,tabella_corrente,modello,allenamento,train_in_locale}.py training/in_corso_v9c_zero/
+python training/in_corso_v9c_zero/train_in_locale.py --variante v9c --sequenze 300s_v3 --cartella 300s_v9c_zero --epoche 60
+```
+
+Le cartelle `training/in_corso_*` sono fuori da git (`.gitignore`); il
+commit del codice copiato è scritto in `dati_usati.json`. Se succede comunque,
+rilanciando riprende dall'ultima epoca salvata.
 
 ### Spazio disco esaurito a metà pipeline dataset
 
@@ -1077,31 +1335,33 @@ python3 dataset_dnmk/locale/resample.py --cadenze 60 120 300   # solo queste cad
 
 ## 13. Riferimenti rapidi nel codice
 
-### Training (`training/solo_training_locale/train_in_locale.py`)
+### Training (`training/solo_training_locale/`)
 
-| Cosa | Nome |
-|---|---|
-| Cadenza | `CADENCE_SEC` (in cima) |
-| Versione modello | `MODEL_TAG` (in cima) |
-| Filtro temporale | `MAX_DELTA_T_SECONDS` |
-| Filtro ormeggio | `MOORED_RADIUS_M`, `MOORED_SOG_MAX`, `is_moored` |
-| Salti impossibili (v3) | `V_MAX_IMPLICITA_NODI`, `punti_impossibili`, `maschera_punti_impossibili` |
-| Feature | `FEATURE_ORDER`, `build_features_for_chunk` |
-| Pavimento sigma | `SIGMA_FLOOR_PHYS`, `sigma_floor_normalized` |
-| Path checkpoint | `CHECKPOINT_BASE` |
-| Config hyperparameter | `class Config` (dataclass) |
-| Lista block | `list_block_files` |
-| Iterator chunked | `iter_block_chunks` |
-| Build sequences | `build_sequences_from_csvs`, `window_to_raw_sequence` |
-| Statistiche | `compute_stats_from_sequences` |
-| Sequenze → npz | `prepare_npz` |
-| Modello | `VRNNCell`, `VRNN` |
-| Base del generativo (v4, v5, v9c) | `base_generativa`, `VRNNCell.media_base`, `media_base_corrente`, `fiducia_corrente`, `fiducia_previsione` |
-| Tabella corrente (v9c) | `leggi_tabella_corrente`, `salva_tabella_corrente` |
-| Loss ELBO | `VRNNLossModule` |
-| Trainer | `VRNNTrainer` |
-| Loop training + validazione | `train_from_npy`, `evaluate_npy` |
-| config.json | `model_config_dict`, `load_model_config`, `build_model_from_config` |
+| Cosa | File | Nome |
+|---|---|---|
+| Cadenza e variante di default | `train_in_locale.py` | `CADENCE_SEC`, `MODEL_TAG` (in cima) |
+| Varianti del modello | `train_in_locale.py` | `VARIANTI`, `controlla_config` |
+| Opzioni da terminale | `train_in_locale.py` | `leggi_argomenti`, `config_da_argomenti` |
+| Config hyperparameter | `train_in_locale.py` | `class Config` (dataclass) |
+| config.json | `train_in_locale.py`, `modello.py` | `model_config_dict`, `config_completa`, `load_model_config`, `build_model_from_config` |
+| Avvio del training | `train_in_locale.py` | `main`, `sequenze`, `tabella_da_sequenze`, `commit_del_codice` |
+| Path checkpoint | `train_in_locale.py` | `CHECKPOINT_BASE` |
+| Filtro temporale | `dati.py` | `MAX_DELTA_T_SECONDS` |
+| Filtro ormeggio | `dati.py` | `MOORED_RADIUS_M`, `MOORED_SOG_MAX`, `is_moored` |
+| Salti impossibili (v3) | `dati.py` | `V_MAX_IMPLICITA_NODI`, `punti_impossibili`, `maschera_punti_impossibili` |
+| Feature | `dati.py` | `FEATURE_ORDER`, `build_features_for_chunk` |
+| Lista block, iterator chunked | `dati.py` | `list_block_files`, `iter_block_chunks` |
+| Build sequences | `dati.py` | `build_sequences_from_csvs`, `window_to_raw_sequence` |
+| Statistiche, sequenze → npz | `dati.py` | `compute_stats_from_sequences`, `normalize_sequences`, `prepare_npz` |
+| Colonne della nave (v10) | `dati.py` | `CATEGORIE`, `GRUPPI_NAVE`, `colonne_nave`, `colonne_nave_da_ais`, `leggi_navi`, `leggi_colonne_nave`, `con_colonne_nave` |
+| Tabella corrente (v9) | `tabella_corrente.py` | `costruisci_tabella`, `salva_tabella_corrente`, `leggi_tabella_corrente`, `cerca_in_tabella`, `TabellaTF` |
+| Pavimento sigma | `modello.py` | `SIGMA_FLOOR_PHYS`, `sigma_floor_normalized` |
+| Modello | `modello.py` | `VRNNCell`, `VRNN`, `EstrattoreConNave` |
+| Base del generativo (v4, v5, v9c) | `modello.py` | `VRNNCell.media_base`, `media_base_corrente`, `generativa` (fiducia) |
+| Caricare e copiare pesi | `modello.py` | `modello_da_cartella`, `copia_pesi`, `larghezza_ingresso` |
+| Perdita (ELBO + passi), passo di training | `allenamento.py` | `Allenatore` |
+| Errori di previsione per epoca | `allenamento.py` | `errori_previsione`, `riassunto_errori` |
+| Loop training + validazione | `allenamento.py` | `allena` |
 
 ### Inferenza (`training/solo_training_locale/inferenza_locale.py`)
 
@@ -1119,20 +1379,22 @@ python3 dataset_dnmk/locale/resample.py --cadenze 60 120 300   # solo queste cad
 
 ### Training Colab (`training/colab/MARCS_colab.ipynb`)
 
-| Cosa | Cella |
+| Cosa | Celle |
 |---|---|
-| Config (`CADENCE_SEC`, `MODEL_TAG`, `DRIVE_BASE`, costanti v2) | 8-9 |
-| Pipeline dati | 11-14 |
-| Modello | 17-19 |
-| Loss + Trainer | 21, 23 |
-| config.json | 25 |
-| Esecuzione del training | 27-33 |
-| Inferenza, soglie, a contrario, funzioni di Pietro | 36-47 |
-| Esempi su dati veri | 53-66 |
+| Setup (dipendenze, Drive, smoke test) | 3-7 |
+| Configurazione (`DRIVE_BASE`, percorsi, `SEQUENZE`) | 8-9 |
+| Dati (`dati.py`) | 10-15 |
+| Tabella corrente (`tabella_corrente.py`) | 16-18 |
+| Modello (`modello.py`) | 19-25 |
+| Allenamento (`allenamento.py`) | 26-29 |
+| Config, varianti, opzioni e `main` (`train_in_locale.py`) | 30-36 |
+| Esecuzione del training (`ARGOMENTI`) | 37-38 |
+| Inferenza, soglie, a contrario, orizzonte, funzioni di Pietro | 40-58 |
+| Esempi su dati veri | 59-73 |
 
-Le celle con codice degli script sono **copiate uguali** dai blocchi
-`# === [notebook: ...] ===` di `train_in_locale.py` e `inferenza_locale.py`;
-`test/test_marcs.py` controlla che non divergano.
+Il notebook si genera con `python training/colab/genera_notebook.py` dai
+blocchi `# === [notebook: ...] ===` dei sei file (§6.1): non si modifica a mano.
+`test/test_marcs.py` controlla che celle e file non divergano.
 
 ### Dataset (`dataset_dnmk/locale/*.py`)
 
@@ -1154,20 +1416,27 @@ Sono i valori di default: si cambiano anche da terminale, senza toccare i file
 
 ---
 
-## 14. Inferenza, anomalie e verifica (v2 e v3)
+## 14. Inferenza, anomalie e verifica
 
 ### Come si usa il modello su una nave
 
 ```python
 from inferenza_locale import carica_modello, soglie_da_validazione, rileva_anomalie_traccia
 
-model, conf, stats = carica_modello("training/checkpoints/300s_v3", "best")
-soglie = soglie_da_validazione(model, conf, stats,
+model, conf, stats = carica_modello("training/checkpoints/300s_v9c_36", "best")
+soglie = soglie_da_validazione(model, conf, stats,       # le sequenze della v3: le usano tutti i modelli
                                "training/checkpoints/300s_v3/sequences_validation.npz")
 df = rileva_anomalie_traccia(df_nave, model, conf, stats, soglie)
 # una riga per ping: esito_finestra, storia, punteggio, soglia, sospetto, estremo,
 # buco_segnale, punteggio_orizzonte, fuori_rotta, salto_impossibile, anomalia
 ```
+
+Con un modello v10 (tipo e lunghezza della nave in ingresso) si passa anche la
+nave: `nave=colonne_nave_da_ais("Fishing", 24.0)` per un peschereccio di 24 m,
+oppure `nave=leggi_navi(300)[mmsi]` per le navi dei block (da `navi.csv`; per
+`soglie_da_validazione` le colonne delle sequenze di validazione si leggono da
+sole). Senza `nave` il modello la tratta come sconosciuta. Ai modelli senza
+colonne della nave l'argomento non cambia niente.
 
 Cosa succede, in breve:
 1. **Finestre** (`finestre_da_traccia`): prima escono i **punti impossibili**
@@ -1324,6 +1593,8 @@ i due modi anomalie trovate, ritardo e falsi allarmi.
 | `python -m unittest discover -s test` | feature, filtro ormeggio, salti impossibili, statistiche, pavimento sigma, config, inferenza con la storia, a contrario, soglie, funzioni di Pietro, finestra scorrevole (finestre uguali a quelle del training, punteggio dell'ultimo ping, soglie dai ping con almeno 16 di storia, avviso se soglie e rilevamento usano modi diversi), notebook uguale agli script e caricabile con tf-keras; v9c: tabella corrente, fiducia, salvataggio e ricarica, notebook con tf-keras uguale allo script anche per v5 e v9c; punteggio a orizzonte: forme, inversione di rotta, soglia, cancello sulla SOG, buchi nel segnale, niente orizzonte per la v1 e con le finestre consecutive, valutazione uguale al rilevamento, stati dei punti nel visore (fuori rotta, buchi); pipeline dati: filtro dei salti uguale a training e notebook del dataset, un giorno AIS finto pulito-unito-ricampionato con e senza filtro, opzioni da terminale (anche le forme vecchie) | a schermo |
 | `python valutazione/verifica_inferenza.py` | v1, v2 e v3 su 20.000 sequenze di validazione (senza salti impossibili, come nel training v3): loss per gruppo (ormeggiate / lente / in movimento), errore sul punto dopo, previsione a 1 h con e senza storia, contro la regola "va dritta" | `valutazione/risultati/300s/verifica_inferenza.json` |
 | `python valutazione/test_anomalie.py` | soglie dai blocchi di validazione di marzo–settembre, prova su novembre e gennaio con anomalie inserite a mano (salto di 3 km, velocità incoerente, giri lenti, deviazione di 90°): falsi allarmi e anomalie trovate; con il punteggio a orizzonte anche il rilevamento completo (fuori rotta con il cancello sulla SOG, punti estremi dopo un buco nel segnale non contati). `--orizzonte-traiettorie` cambia il numero di traiettorie | `valutazione/risultati/300s/test_anomalie.json` |
+| `python valutazione/rilevamento_per_tipo.py --modelli 300s_v9c_zero 300s_v9c_36` | il rilevamento di oggi (a contrario, punto estremo dopo i buchi a parte, fuori rotta con il cancello) su sequenze dei blocchi di validazione, per categoria e lunghezza della nave: falsi allarmi sulle normali in movimento e lente, anomalie inserite prese (salto, velocità incoerente, giri lenti, virata di 90°). 4 estrazioni (`--semi 0 1 2 3`), qualche minuto per modello ed estrazione; i punteggi si salvano e `--solo-tabelle` rifà solo le tabelle. Con più modelli anche il confronto categoria per categoria e quello appaiato del primo con gli altri: sulle stesse sequenze, quante anomalie prende solo l'uno o solo l'altro, con il p del test di McNemar. `--modelli cartella:epoca` per un'epoca precisa; funziona anche con le v10 | `valutazione/risultati/300s/rilevamento_per_tipo_<modello>_<pesi>.json` e `..._<A>_contro_<B>.json` (punteggi in `rilevamento_per_tipo/`, fuori da git) |
+| `python valutazione/errori_per_tipo.py --modello 300s_v9c_36` | errori di previsione del modello e della regola "va dritta" a 30 minuti e a 1 ora (mediana, 90-esimo percentile, quota di finestre in cui il modello è meglio) su tutta la validazione di `300s_v3`, per categoria e lunghezza della nave; stessa misura degli errori stampati a ogni epoca (partenza al punto 19, navi in movimento). Funziona dalla v4 in poi, anche con le v10. Opzioni `--pesi` (best o epoca), `--t0` | `valutazione/risultati/300s/errori_per_tipo_<modello>.json` |
 | `python valutazione/visore_inferenza.py` | pagina HTML per vedere il modello all'opera su 20 tracce di novembre e gennaio (navi mai viste in training): punti colorati come li giudica il rilevamento (anche fuori rotta e buchi nel segnale), previsione delle 2 ore dopo da un punto scelto con il cursore (traiettoria centrale, 6 traiettorie estratte, regola "va dritta") contro la strada vera, punteggio punto per punto e a orizzonte e test con anomalie inserite a metà traccia. Soglie dai primi 4 blocchi, con il metodo della finestra scorrevole; per i modelli con dN/dE anche la soglia dell'orizzonte. Opzioni `--modelli` (default v9c 36 e v5) e `--tracce` | `valutazione/visore/visore_inferenza.html` (modello della pagina: `valutazione/visore/modello_pagina.html`) |
 | `python valutazione/confronto_finestre.py` | finestre consecutive contro finestra scorrevole: soglie per ciascun modo dai primi 4 blocchi di validazione, anomalie inserite sul taglio fra due finestre (ping 32) e a metà finestra (ping 48) in tratti di 96 ping in movimento degli altri blocchi: anomalie trovate, ritardo, falsi allarmi | `valutazione/risultati/300s/confronto_finestre.json` |
 
