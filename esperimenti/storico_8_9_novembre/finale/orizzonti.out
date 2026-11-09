@@ -1,0 +1,86 @@
+TensorFlow version: 2.21.0
+GPU available: []
+15619 tratti di 96 punti in navigazione nei 6 blocchi di validazione; ne uso 3000
+Modello v3 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v3/weights/weights_best.weights.h5
+
+=== 300s_v3:best: proiezione di 76 passi in 11 s; delta_t previsto mediano 383 s (vero 311 s)
+  errore in km: mediana / media / 10% dei casi piu' difficili (p90); '*' = oltre la finestra del training (passi > 12)
+   passi   min |     modello per passo |       modello a tempo |      regola va dritta |  ferma | modello meglio
+      1      5 |    0.07   0.16    0.3 |    0.04   0.12    0.3 |    0.03   0.11    0.2 |    1.6 |           24%
+      3     16 |    0.26   0.65    1.7 |    0.25   0.60    1.6 |    0.16   0.57    1.6 |    4.8 |           33%
+      6     31 |    0.83   1.73    4.3 |    0.83   1.68    4.1 |    0.53   1.60    4.5 |    9.4 |           38%
+     12     63 |    2.95   4.69   10.9 |    2.99   4.62   10.4 |    1.90   4.50   11.9 |   18.6 |           42%
+     18*    94 |    5.88   8.29   18.0 |    5.97   8.25   17.5 |    4.09   8.07   20.9 |   27.6 |           43%
+     24*   125 |    9.30  12.21   25.4 |    9.48  12.26   25.1 |    6.82  12.11   30.2 |   36.2 |           44%
+     36*   188 |   17.29  20.92   41.7 |   17.82  21.24   41.2 |   14.46  21.60   51.0 |   52.9 |           47%
+     48*   250 |   26.08  29.98   58.5 |   27.02  30.55   58.6 |   23.38  32.32   72.8 |   69.1 |           50%
+     60*   313 |   35.43  39.14   74.8 |   36.51  39.83   75.4 |   33.29  43.82   95.8 |   84.3 |           53%
+     76*   397 |   48.42  51.88   96.4 |   50.25  52.91   97.3 |   46.72  60.72  129.1 |  102.8 |           55%
+  mediane per rotta (COG vero nel punto previsto contro COG dell'ultimo punto):
+   passi |          rotta uguale (<=15 gradi) |        rotta cambiata (>=45 gradi)
+      1  | n 2665: modello  0.06 dritta  0.03 | n  106: modello  0.60 dritta  0.70
+      3  | n 2392: modello  0.20 dritta  0.11 | n  237: modello  1.79 dritta  2.20
+      6  | n 2127: modello  0.57 dritta  0.31 | n  355: modello  3.43 dritta  4.60
+     12  | n 1761: modello  1.89 dritta  0.85 | n  569: modello  6.82 dritta  9.19
+     18  | n 1545: modello  3.87 dritta  1.46 | n  697: modello 10.07 dritta 14.61
+     24  | n 1374: modello  6.41 dritta  2.33 | n  819: modello 13.93 dritta 18.92
+     36  | n 1048: modello 13.22 dritta  4.11 | n 1052: modello 21.54 dritta 29.64
+     48  | n  900: modello 21.78 dritta  7.35 | n 1170: modello 29.01 dritta 39.94
+     60  | n  758: modello 30.65 dritta 11.19 | n 1282: modello 38.72 dritta 52.70
+     76  | n  681: modello 43.62 dritta 17.22 | n 1415: modello 49.18 dritta 72.11
+Modello v4 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v4/weights/weights_best.weights.h5
+
+=== 300s_v4:best: proiezione di 76 passi in 13 s; delta_t previsto mediano 331 s (vero 311 s)
+  errore in km: mediana / media / 10% dei casi piu' difficili (p90); '*' = oltre la finestra del training (passi > 12)
+   passi   min |     modello per passo |       modello a tempo |      regola va dritta |  ferma | modello meglio
+      1      5 |    0.07   0.16    0.4 |    0.04   0.12    0.3 |    0.03   0.11    0.2 |    1.6 |           22%
+      3     16 |    0.27   0.66    1.7 |    0.25   0.59    1.6 |    0.16   0.57    1.6 |    4.8 |           32%
+      6     31 |    0.86   1.74    4.4 |    0.84   1.66    4.2 |    0.53   1.60    4.5 |    9.4 |           36%
+     12     63 |    2.90   4.65   10.9 |    2.93   4.58   10.4 |    1.90   4.50   11.9 |   18.6 |           41%
+     18*    94 |    5.81   8.26   18.0 |    5.93   8.27   17.5 |    4.09   8.07   20.9 |   27.6 |           42%
+     24*   125 |    9.17  12.35   25.7 |    9.40  12.47   25.7 |    6.82  12.11   30.2 |   36.2 |           42%
+     36*   188 |   18.07  21.87   42.8 |   18.50  22.21   42.8 |   14.46  21.60   51.0 |   52.9 |           43%
+     48*   250 |   28.13  32.25   61.1 |   28.85  32.72   61.1 |   23.38  32.32   72.8 |   69.1 |           45%
+     60*   313 |   39.45  43.09   79.4 |   40.10  43.70   79.7 |   33.29  43.82   95.8 |   84.3 |           46%
+     76*   397 |   54.77  58.03  104.9 |   57.27  60.46  105.6 |   46.72  60.72  129.1 |  102.8 |           49%
+  mediane per rotta (COG vero nel punto previsto contro COG dell'ultimo punto):
+   passi |          rotta uguale (<=15 gradi) |        rotta cambiata (>=45 gradi)
+      1  | n 2665: modello  0.06 dritta  0.03 | n  106: modello  0.55 dritta  0.70
+      3  | n 2392: modello  0.20 dritta  0.11 | n  237: modello  1.74 dritta  2.20
+      6  | n 2127: modello  0.57 dritta  0.31 | n  355: modello  3.36 dritta  4.60
+     12  | n 1761: modello  1.84 dritta  0.85 | n  569: modello  6.78 dritta  9.19
+     18  | n 1545: modello  3.80 dritta  1.46 | n  697: modello 10.30 dritta 14.61
+     24  | n 1374: modello  6.65 dritta  2.33 | n  819: modello 14.09 dritta 18.92
+     36  | n 1048: modello 14.62 dritta  4.11 | n 1052: modello 21.62 dritta 29.64
+     48  | n  900: modello 26.39 dritta  7.35 | n 1170: modello 29.49 dritta 39.94
+     60  | n  758: modello 37.49 dritta 11.19 | n 1282: modello 39.65 dritta 52.70
+     76  | n  681: modello 55.59 dritta 17.22 | n 1415: modello 49.19 dritta 72.11
+Modello v5 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v5/weights/weights_best.weights.h5
+
+=== 300s_v5:best: proiezione di 76 passi in 18 s; delta_t previsto mediano 322 s (vero 311 s)
+  errore in km: mediana / media / 10% dei casi piu' difficili (p90); '*' = oltre la finestra del training (passi > 12)
+   passi   min |     modello per passo |       modello a tempo |      regola va dritta |  ferma | modello meglio
+      1      5 |    0.07   0.17    0.4 |    0.03   0.11    0.3 |    0.03   0.11    0.2 |    1.6 |           23%
+      3     16 |    0.26   0.66    1.8 |    0.20   0.55    1.5 |    0.16   0.57    1.6 |    4.8 |           33%
+      6     31 |    0.80   1.71    4.4 |    0.67   1.52    4.1 |    0.53   1.60    4.5 |    9.4 |           39%
+     12     63 |    2.58   4.44   10.7 |    2.38   4.16   10.4 |    1.90   4.50   11.9 |   18.6 |           43%
+     18*    94 |    5.00   7.69   18.1 |    4.72   7.40   17.5 |    4.09   8.07   20.9 |   27.6 |           46%
+     24*   125 |    7.57  11.24   25.6 |    7.31  10.98   25.0 |    6.82  12.11   30.2 |   36.2 |           48%
+     36*   188 |   14.47  19.38   42.0 |   14.32  19.25   41.9 |   14.46  21.60   51.0 |   52.9 |           53%
+     48*   250 |   22.18  28.18   59.6 |   22.20  28.18   59.7 |   23.38  32.32   72.8 |   69.1 |           56%
+     60*   313 |   30.56  37.41   77.3 |   30.79  37.51   77.1 |   33.29  43.82   95.8 |   84.3 |           59%
+     76*   397 |   42.06  50.31  102.5 |   42.95  51.76  103.5 |   46.72  60.72  129.1 |  102.8 |           59%
+  mediane per rotta (COG vero nel punto previsto contro COG dell'ultimo punto):
+   passi |          rotta uguale (<=15 gradi) |        rotta cambiata (>=45 gradi)
+      1  | n 2665: modello  0.06 dritta  0.03 | n  106: modello  0.56 dritta  0.70
+      3  | n 2392: modello  0.20 dritta  0.11 | n  237: modello  1.71 dritta  2.20
+      6  | n 2127: modello  0.51 dritta  0.31 | n  355: modello  3.24 dritta  4.60
+     12  | n 1761: modello  1.40 dritta  0.85 | n  569: modello  7.13 dritta  9.19
+     18  | n 1545: modello  2.69 dritta  1.46 | n  697: modello 10.37 dritta 14.61
+     24  | n 1374: modello  4.46 dritta  2.33 | n  819: modello 14.60 dritta 18.92
+     36  | n 1048: modello  8.15 dritta  4.11 | n 1052: modello 21.21 dritta 29.64
+     48  | n  900: modello 14.72 dritta  7.35 | n 1170: modello 28.06 dritta 39.94
+     60  | n  758: modello 22.08 dritta 11.19 | n 1282: modello 38.82 dritta 52.70
+     76  | n  681: modello 35.48 dritta 17.22 | n 1415: modello 47.35 dritta 72.11
+
+fatto in 56.0 s; risultati in /private/tmp/claude-503/-Users-wax/4a258ffd-3c67-4e55-9686-05faaa86c1af/scratchpad/orizzonti.json

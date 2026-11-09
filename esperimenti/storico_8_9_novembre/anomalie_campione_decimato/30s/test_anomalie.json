@@ -1,0 +1,225 @@
+{
+  "file_soglie": [
+    "/Users/wax/codici/Illegal_Fishing_Detector/dataset_dnmk/dataset_pulito/30s_campione6/validation/block_2024-03-20_to_2024-03-31_clean_30s.csv",
+    "/Users/wax/codici/Illegal_Fishing_Detector/dataset_dnmk/dataset_pulito/30s_campione6/validation/block_2024-05-01_to_2024-05-12_clean_30s.csv",
+    "/Users/wax/codici/Illegal_Fishing_Detector/dataset_dnmk/dataset_pulito/30s_campione6/validation/block_2024-07-10_to_2024-07-20_clean_30s.csv",
+    "/Users/wax/codici/Illegal_Fishing_Detector/dataset_dnmk/dataset_pulito/30s_campione6/validation/block_2024-09-20_to_2024-09-30_clean_30s.csv"
+  ],
+  "file_prova": [
+    "/Users/wax/codici/Illegal_Fishing_Detector/dataset_dnmk/dataset_pulito/30s_campione6/validation/block_2024-11-01_to_2024-11-10_clean_30s.csv",
+    "/Users/wax/codici/Illegal_Fishing_Detector/dataset_dnmk/dataset_pulito/30s_campione6/validation/block_2025-01-13_to_2025-01-22_clean_30s.csv"
+  ],
+  "n_soglie": 2000,
+  "n_prova": 1000,
+  "n_normali": 2000,
+  "inizio_anomalia": 160,
+  "campioni_K": 8,
+  "modelli": {
+    "30s_campione6_v5:best": {
+      "soglia_globale": 10.548129081726074,
+      "celle": 1252,
+      "epsilon_scelto": 1e-09,
+      "quota_punti_sospetti": {
+        "nessuna": 0.11639375,
+        "salto": 0.13176875,
+        "velocita_incoerente": 0.99074375,
+        "giri_lenti": 0.37035,
+        "deviazione_90": 0.05311875
+      },
+      "rilevate": {
+        "nessuna": {
+          "0.1": 0.098,
+          "0.0091": 0.081,
+          "0.001": 0.062,
+          "0.0001": 0.05,
+          "1e-06": 0.032,
+          "1e-09": 0.023
+        },
+        "salto": {
+          "0.1": 0.118,
+          "0.0091": 0.089,
+          "0.001": 0.073,
+          "0.0001": 0.05,
+          "1e-06": 0.037,
+          "1e-09": 0.023
+        },
+        "velocita_incoerente": {
+          "0.1": 1.0,
+          "0.0091": 1.0,
+          "0.001": 0.999,
+          "0.0001": 0.997,
+          "1e-06": 0.997,
+          "1e-09": 0.98
+        },
+        "giri_lenti": {
+          "0.1": 0.409,
+          "0.0091": 0.373,
+          "0.001": 0.36,
+          "0.0001": 0.335,
+          "1e-06": 0.297,
+          "1e-09": 0.268
+        },
+        "deviazione_90": {
+          "0.1": 0.08,
+          "0.0091": 0.058,
+          "0.001": 0.047,
+          "0.0001": 0.038,
+          "1e-06": 0.02,
+          "1e-09": 0.009
+        }
+      },
+      "falsi_allarmi_normali": {
+        "lente": {
+          "n": 110,
+          "quota_punti_sospetti": 0.11057312252964427,
+          "sequenze_con_allarme": {
+            "0.1": 0.0,
+            "0.0091": 0.0,
+            "0.001": 0.0,
+            "0.0001": 0.0,
+            "1e-06": 0.0,
+            "1e-09": 0.0
+          }
+        },
+        "movimento": {
+          "n": 1890,
+          "quota_punti_sospetti": 0.1300504223691965,
+          "sequenze_con_allarme": {
+            "0.1": 0.1111111111111111,
+            "0.0091": 0.08783068783068783,
+            "0.001": 0.06825396825396825,
+            "0.0001": 0.05291005291005291,
+            "1e-06": 0.038624338624338624,
+            "1e-09": 0.02486772486772487
+          }
+        }
+      },
+      "punto_estremo": {
+        "soglie": {
+          "0.001": -22.4927204208374,
+          "0.0003": -43.959205461120604,
+          "0.0001": -75.39796309509278,
+          "1e-05": -196.43150162597655
+        },
+        "rilevate": {
+          "nessuna": {
+            "0.001": 0.07,
+            "0.0003": 0.02,
+            "0.0001": 0.008,
+            "1e-05": 0.002
+          },
+          "salto": {
+            "0.001": 1.0,
+            "0.0003": 0.994,
+            "0.0001": 0.957,
+            "1e-05": 0.69
+          },
+          "velocita_incoerente": {
+            "0.001": 0.8,
+            "0.0003": 0.513,
+            "0.0001": 0.336,
+            "1e-05": 0.048
+          },
+          "giri_lenti": {
+            "0.001": 0.518,
+            "0.0003": 0.167,
+            "0.0001": 0.005,
+            "1e-05": 0.0
+          },
+          "deviazione_90": {
+            "0.001": 0.737,
+            "0.0003": 0.257,
+            "0.0001": 0.114,
+            "1e-05": 0.047
+          }
+        },
+        "falsi_allarmi_calibrazione": {
+          "0.001": 0.144,
+          "0.0003": 0.049,
+          "0.0001": 0.02,
+          "1e-05": 0.004
+        },
+        "falsi_allarmi_normali": {
+          "lente": {
+            "0.001": 0.21818181818181817,
+            "0.0003": 0.05454545454545454,
+            "0.0001": 0.03636363636363636,
+            "1e-05": 0.00909090909090909
+          },
+          "movimento": {
+            "0.001": 0.15608465608465608,
+            "0.0003": 0.051322751322751325,
+            "0.0001": 0.020105820105820106,
+            "1e-05": 0.0010582010582010583
+          }
+        }
+      },
+      "combinato": {
+        "epsilon": 1e-09,
+        "per_quantile_estremo": {
+          "0.001": {
+            "soglia_estrema": -22.4927204208374,
+            "rilevate": {
+              "nessuna": 0.09,
+              "salto": 1.0,
+              "velocita_incoerente": 0.994,
+              "giri_lenti": 0.604,
+              "deviazione_90": 0.744
+            },
+            "falsi_allarmi_calibrazione": 0.155,
+            "falsi_allarmi_normali": {
+              "lente": 0.21818181818181817,
+              "movimento": 0.17724867724867724
+            }
+          },
+          "0.0003": {
+            "soglia_estrema": -43.959205461120604,
+            "rilevate": {
+              "nessuna": 0.042,
+              "salto": 0.994,
+              "velocita_incoerente": 0.991,
+              "giri_lenti": 0.368,
+              "deviazione_90": 0.265
+            },
+            "falsi_allarmi_calibrazione": 0.062,
+            "falsi_allarmi_normali": {
+              "lente": 0.05454545454545454,
+              "movimento": 0.07566137566137567
+            }
+          },
+          "0.0001": {
+            "soglia_estrema": -75.39796309509278,
+            "rilevate": {
+              "nessuna": 0.031,
+              "salto": 0.958,
+              "velocita_incoerente": 0.986,
+              "giri_lenti": 0.272,
+              "deviazione_90": 0.123
+            },
+            "falsi_allarmi_calibrazione": 0.036,
+            "falsi_allarmi_normali": {
+              "lente": 0.03636363636363636,
+              "movimento": 0.04497354497354497
+            }
+          },
+          "1e-05": {
+            "soglia_estrema": -196.43150162597655,
+            "rilevate": {
+              "nessuna": 0.025,
+              "salto": 0.698,
+              "velocita_incoerente": 0.98,
+              "giri_lenti": 0.268,
+              "deviazione_90": 0.056
+            },
+            "falsi_allarmi_calibrazione": 0.02,
+            "falsi_allarmi_normali": {
+              "lente": 0.00909090909090909,
+              "movimento": 0.025925925925925925
+            }
+          }
+        }
+      }
+    }
+  },
+  "secondi": 196.8
+}

@@ -1,0 +1,13 @@
+training/block_2024-03-20_to_2024-03-31_clean_30s.csv: 27236329 righe, tenute 4524810 (16.6%); navi 4328, tenute 692; 17 s; evict ok
+training/block_2024-05-01_to_2024-05-12_clean_30s.csv: 34109109 righe, tenute 5850214 (17.2%); navi 8879, tenute 1477; 119 s; evict ok
+training/block_2024-07-10_to_2024-07-20_clean_30s.csv: 35337053 righe, tenute 6138380 (17.4%); navi 11496, tenute 1936; 136 s; evict ok
+training/block_2024-09-20_to_2024-09-30_clean_30s.csv: 28529737 righe, tenute 5107680 (17.9%); navi 8530, tenute 1410; 124 s; evict ok
+training/block_2024-11-01_to_2024-11-10_clean_30s.csv: 23087912 righe, tenute 4042005 (17.5%); navi 4284, tenute 702; 117 s; evict ok
+training/block_2025-01-13_to_2025-01-22_clean_30s.csv: 23789098 righe, tenute 4090281 (17.2%); navi 4588, tenute 738; 126 s; evict ok
+validation/block_2024-03-20_to_2024-03-31_clean_30s.csv: 6412178 righe, tenute 1165542 (18.2%); navi 1096, tenute 197; 35 s; evict ok
+validation/block_2024-05-01_to_2024-05-12_clean_30s.csv: 8274046 righe, tenute 1458561 (17.6%); navi 2325, tenute 378; 85 s; evict ok
+validation/block_2024-07-10_to_2024-07-20_clean_30s.csv: 8677065 righe, tenute 1515781 (17.5%); navi 2970, tenute 503; 33 s; evict ok
+validation/block_2024-09-20_to_2024-09-30_clean_30s.csv: 6857519 righe, tenute 1218045 (17.8%); navi 2184, tenute 348; 62 s; evict brctl: Unable to evict item at path '/Users/wax/Desktop/ais_model/dataset_dnmk/dataset_pulito/30s/validation/block_2024-09-20_to_2024-09-30_clean_30s.csv': Error Domain=NSCocoaErrorDomain Code=255 "Impossibile proteggere il file." UserInfo={NSUnderlyingError=0x8770080f0 {Error Domain=NSPOSIXErrorDomain Code=16 "Resource busy" UserInfo={NSURL=file:///Users/wax/Desktop/ais_model/dataset_dnmk/dataset_pulito/30s/validation/block_2024-09-20_to_2024-09-30_clean_30s.csv, NSLocalizedDescription=Impossibile rimuovere il download, NSLocalizedFailure=Un’applicazione sta usando “block_2024-09-20_to_2024-09-30_clean_30s.csv”.}}}
+validation/block_2024-11-01_to_2024-11-10_clean_30s.csv: 5717957 righe, tenute 1017467 (17.8%); navi 1105, tenute 189; 36 s; evict ok
+validation/block_2025-01-13_to_2025-01-22_clean_30s.csv: 5761889 righe, tenute 1029609 (17.9%); navi 1165, tenute 188; 51 s; evict ok
+fatto

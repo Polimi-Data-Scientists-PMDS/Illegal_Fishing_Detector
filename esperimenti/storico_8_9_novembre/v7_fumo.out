@@ -1,0 +1,9 @@
+TensorFlow version: 2.21.0
+GPU available: []
+  Storebaelt (55.33, 11.03): traffico 0.89, asse 163 gradi (forza 0.73), verso 349 (forza 0.12), SOG 10.4 nodi
+  Oresund (55.95, 12.65): traffico 0.94, asse 175 gradi (forza 0.43), verso 180 (forza 0.17), SOG 9.0 nodi
+  Skagen (57.78, 10.75): traffico 0.94, asse 103 gradi (forza 0.17), verso 88 (forza 0.04), SOG 8.8 nodi
+  Jutland interno (56.2, 9.3): traffico 0.00, asse 0 gradi (forza 0.00), verso 0 (forza 0.00), SOG 0.0 nodi
+estrattore: differenza massima con la v5 0.00e+00 (deve essere 0)
+gradienti dei pesi nuovi: [('vrnn_model/vrnn_cell/estrattore_con_mappa/data_feat_extractor/dense_15/kernel', 8.480327606201172), ('vrnn_model/vrnn_cell/estrattore_con_mappa/data_feat_extractor/dense_15/bias', 5.513866901397705), ('vrnn_model/vrnn_cell/estrattore_con_mappa/data_feat_extractor/dense_16/kernel', 7.971168041229248), ('vrnn_model/vrnn_cell/estrattore_con_mappa/data_feat_extractor/dense_16/bias', 3.599423408508301), ('vrnn_model/vrnn_cell/estrattore_con_mappa/data_feat_extractor/dense_17/kernel', 6.8245744705200195), ('vrnn_model/vrnn_cell/estrattore_con_mappa/data_feat_extractor/dense_17/bias', 2.5318076610565186), ('vrnn_model/vrnn_cell/estrattore_con_mappa/mappa_nascosto/kernel', 0.0), ('vrnn_model/vrnn_cell/estrattore_con_mappa/mappa_nascosto/bias', 0.0), ('vrnn_model/vrnn_cell/estrattore_con_mappa/mappa_uscita/kernel', 2.5620510578155518), ('vrnn_model/vrnn_cell/estrattore_con_mappa/mappa_uscita/bias', 2.5318076610565186)]
+v5 con mappa a zero errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 577 m (4831) regola 582 m (5342), meglio nel 52%; 12 passi modello 2072 m (12461) regola 2165 m (13682), meglio nel 50%

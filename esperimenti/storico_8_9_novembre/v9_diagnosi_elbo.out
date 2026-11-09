@@ -1,0 +1,33 @@
+TensorFlow version: 2.21.0
+GPU available: []
+punti validi 61,212
+ELBO (meno, per punto) v5 -18.0135  v9b -15.2974
+KL medio v5 1.4689  v9b 1.4689
+log p per feature (media sui punti validi; piu' alto = meglio):
+  Latitude   v5   4.6194  v9b   4.6217  differenza  +0.0023
+  Longitude  v5   4.7415  v9b   4.7450  differenza  +0.0036
+  dN         v5   2.0486  v9b   1.7557  differenza  -0.2929
+  dE         v5   2.1222  v9b   1.8530  differenza  -0.2692
+  SOG        v5   1.7978  v9b   1.7978  differenza  +0.0000
+  COG_sin    v5   1.3465  v9b   0.5770  differenza  -0.7695
+  COG_cos    v5   1.3690  v9b  -0.0213  differenza  -1.3903
+  delta_t    v5   1.4375  v9b   1.4375  differenza  +0.0000
+
+differenza v9b - v5 del log p (per punto; negativo = v9b peggio), per gruppo:
+  gruppo                         quota   totale  Latitud  Longitu       dN       dE      SOG  COG_sin  COG_cos  delta_t
+  SOG < 1                         28.2%   +0.000   +0.000   +0.000   +0.000   -0.000   +0.000   -0.000   +0.000   +0.000
+  SOG 1-2                          3.3%   -0.834   +0.001   +0.000   -0.015   -0.074   +0.000   -0.292   -0.453   +0.000
+  SOG 2-5                         11.6%   -4.373   -0.001   -0.001   -0.168   -0.194   +0.000   -1.281   -2.729   +0.000
+  SOG >= 5                        56.9%   -3.833   +0.004   +0.007   -0.480   -0.429   +0.000   -1.074   -1.860   +0.000
+  giro COG < 1 grado              67.9%   -0.092   +0.000   +0.000   -0.029   -0.022   +0.000   -0.018   -0.023   +0.000
+  giro COG 1-10                   24.7%   -3.408   +0.001   +0.001   -0.578   -0.491   +0.000   -1.141   -1.199   +0.000
+  giro COG >= 10                   7.4%  -24.548   +0.027   +0.044   -1.767   -1.803   +0.000   -6.437  -14.613   +0.000
+  COG vera ferma (=0)             14.1%   -2.065   -0.000   -0.001   -0.357   -0.288   +0.000   -0.546   -0.873   +0.000
+  COG vera ferma, giro >= 5        0.2% -136.316   -0.023   -0.035  -18.351  -19.110   +0.000  -37.427  -61.371   +0.000
+  COG vera cambia, giro >= 5      12.0%  -16.455   +0.019   +0.029   -1.267   -1.291   +0.000   -4.626   -9.319   +0.000
+
+contributo al divario medio totale (somma = differenza dei log p medi):
+  SOG < 1      +0.0000
+  SOG 1-2      -0.0273
+  SOG 2-5      -0.5088
+  SOG >= 5     -2.1800

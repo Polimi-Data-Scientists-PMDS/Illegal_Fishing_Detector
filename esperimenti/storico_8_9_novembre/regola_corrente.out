@@ -1,0 +1,23 @@
+finestre in navigazione: 7389
+finestre dove la nave gira (> 30 gradi): 2279
+va dritta                          6 passi   582 m (girano  2496, p90  5342, meglio 0%) | 12 passi  2165 m (girano  8842, p90 13682, meglio 0%)
+tabelle dai dati di training:
+  griglia 0.005 gradi: 2,689,154 caselle-settore, mediana 1 punti, con almeno 20 punti 2%
+  griglia 0.01 gradi: 1,491,979 caselle-settore, mediana 2 punti, con almeno 20 punti 4%
+  griglia 0.02 gradi: 688,273 caselle-settore, mediana 3 punti, con almeno 20 punti 10%
+  griglia 0.05 gradi: 195,137 caselle-settore, mediana 7 punti, con almeno 20 punti 27%
+  griglia 0.1 gradi: 68,540 caselle-settore, mediana 16 punti, con almeno 20 punti 46%
+  punti usati 8,202,460
+  (5 s)
+corrente [0.01, 0.05] k20 n10      6 passi   559 m (girano  1851, p90  4367, meglio 57%) | 12 passi  1814 m (girano  6673, p90 11705, meglio 62%)
+corrente [0.01, 0.05] k5 n5        6 passi   562 m (girano  1721, p90  4246, meglio 56%) | 12 passi  1789 m (girano  6286, p90 11437, meglio 61%)
+corrente [0.01, 0.05] k20 n10 R    6 passi   558 m (girano  1872, p90  4396, meglio 57%) | 12 passi  1819 m (girano  6775, p90 11728, meglio 62%)
+corrente [0.01, 0.05] k50 n20      6 passi   549 m (girano  1960, p90  4501, meglio 56%) | 12 passi  1823 m (girano  7053, p90 11939, meglio 61%)
+corrente [0.005, 0.01, 0.02, 0.05, 0.1] k20 n10 6 passi   565 m (girano  1871, p90  4394, meglio 59%) | 12 passi  1839 m (girano  6805, p90 11617, meglio 64%)
+corrente [0.005, 0.01, 0.02, 0.05, 0.1] k5 n5 6 passi   578 m (girano  1735, p90  4259, meglio 57%) | 12 passi  1818 m (girano  6356, p90 11400, meglio 61%)
+corrente [0.005, 0.01, 0.02, 0.05, 0.1] k20 n10 R 6 passi   565 m (girano  1898, p90  4428, meglio 59%) | 12 passi  1839 m (girano  6816, p90 11667, meglio 64%)
+corrente [0.005, 0.01, 0.02, 0.05, 0.1] k50 n20 6 passi   561 m (girano  1983, p90  4569, meglio 60%) | 12 passi  1878 m (girano  7046, p90 11775, meglio 64%)
+corrente [0.02, 0.1] k20 n10       6 passi   553 m (girano  1751, p90  4316, meglio 58%) | 12 passi  1783 m (girano  6391, p90 11424, meglio 62%)
+corrente [0.02, 0.1] k5 n5         6 passi   564 m (girano  1675, p90  4212, meglio 57%) | 12 passi  1762 m (girano  6171, p90 11234, meglio 63%)
+corrente [0.02, 0.1] k20 n10 R     6 passi   551 m (girano  1789, p90  4367, meglio 58%) | 12 passi  1780 m (girano  6484, p90 11400, meglio 62%)
+corrente [0.02, 0.1] k50 n20       6 passi   554 m (girano  1886, p90  4438, meglio 57%) | 12 passi  1814 m (girano  6612, p90 11627, meglio 62%)

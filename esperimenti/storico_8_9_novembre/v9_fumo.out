@@ -1,0 +1,9 @@
+TensorFlow version: 2.21.0
+GPU available: []
+pesi caricati: differenza massima con la v5 0.0e+00 (deve essere 0)
+tabella vuota: v5 ELBO -17.9790 passi 0.6771 | v9 ELBO -17.9790 passi 0.6771 (devono coincidere a meno del rumore)
+giri TF contro numpy su 50000 punti: spostamento uguale nel 99.74%, COG nel 99.74%; |giro| medio spostamento 4.49, COG 9.73 gradi
+con la tabella, senza training: v9 ELBO -15.1419 passi 0.5918 (v5 -17.9790 0.6771)
+v5: errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 578 m (4866) regola 582 m (5342), meglio nel 51%; 12 passi modello 2078 m (12522) regola 2165 m (13682), meglio nel 50%
+v9 senza training (pesi v5): errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 515 m (3487) regola 582 m (5342), meglio nel 58%; 12 passi modello 1477 m (9258) regola 2165 m (13682), meglio nel 62%
+20 passi di training senza errori

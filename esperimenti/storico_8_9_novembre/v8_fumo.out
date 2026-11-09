@@ -1,0 +1,5 @@
+TensorFlow version: 2.21.0
+GPU available: []
+v5 ELBO -17.9008 passi 0.6767 | v8 (covariate casuali, pesi nuovi a zero) ELBO -17.9008 passi 0.6767  (devono coincidere a meno del rumore)
+gradienti dei pesi nuovi: [('vrnn_model/vrnn_cell/estrattore_cov/cov_nascosto/kernel', 0.0), ('vrnn_model/vrnn_cell/estrattore_cov/cov_nascosto/bias', 0.0), ('vrnn_model/vrnn_cell/estrattore_cov/cov_uscita/kernel', 5.1291), ('vrnn_model/vrnn_cell/estrattore_cov/cov_uscita/bias', 1.7302)]
+30 passi di training senza errori; ELBO dopo: -17.8197

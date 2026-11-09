@@ -1,0 +1,39 @@
+TensorFlow version: 2.21.0
+GPU available: []
+Modello v3 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v3/weights/weights_best.weights.h5
+3000 tratti; proiezioni in 101 s
+
+300s_v3:best: errore in km (mediana / media / p90) e casi in cui il modo batte la regola 'va dritta'
+  modo                                       3 passi                 6 passi                12 passi                24 passi                48 passi                76 passi
+  regola va dritta            0.16   0.57    1.6       0.53   1.60    4.5       1.90   4.50   11.9       6.82  12.11   30.2      23.38  32.32   72.8      46.72  60.72  129.1     
+  A attuale (media di 16)     0.26   0.65    1.6 34%  0.83   1.73    4.3 37%  2.99   4.69   10.8 42%  9.27  12.21   25.6 44% 26.14  29.99   58.3 51% 48.12  51.79   96.3 56%
+  B piu' probabile            0.23   0.64    1.7 33%  0.63   1.68    4.4 39%  2.15   4.59   11.8 43%  7.05  12.10   28.4 45% 22.76  31.70   70.1 48% 45.57  58.58  121.1 51%
+  C mediana di 16             0.23   0.63    1.7 37%  0.69   1.67    4.4 42%  2.52   4.52   10.9 46%  8.41  11.81   26.0 47% 25.51  29.81   60.5 51% 47.71  52.25   99.6 56%
+  D una sola estrazione       0.27   0.69    1.9 32%  0.80   1.86    4.7 37%  2.95   5.07   12.1 41%  9.46  13.30   29.2 43% 27.40  33.17   67.3 47% 51.96  57.52  110.9 53%
+  E da SOG/COG (media 16)     0.25   0.65    1.7 35%  0.73   1.69    4.3 40%  2.62   4.54   10.8 44%  8.48  11.78   25.4 47% 24.18  29.12   58.3 52% 45.82  50.60   94.7 58%
+  F da SOG/COG (piu' prob.)   0.23   0.64    1.7 34%  0.64   1.70    4.5 39%  2.18   4.61   11.8 43%  7.10  12.16   28.6 45% 22.94  31.80   70.1 48% 45.60  58.76  121.8 51%
+
+navi che tengono la rotta (COG entro 15 gradi): mediane di errore lungo la rotta (+ = previsto troppo avanti), di lato (valore assoluto) e spostamento previsto / vero
+  12 passi (1761 navi):
+    A attuale (media di 16)    lungo  -1.25  lato  0.63  previsto/vero 0.94
+    B piu' probabile           lungo  -0.04  lato  0.69  previsto/vero 1.00
+    C mediana di 16            lungo  -0.42  lato  0.65  previsto/vero 0.98
+    D una sola estrazione      lungo  -0.52  lato  0.66  previsto/vero 0.98
+    E da SOG/COG (media 16)    lungo  -0.79  lato  0.69  previsto/vero 0.96
+    F da SOG/COG (piu' prob.)  lungo  -0.01  lato  0.71  previsto/vero 1.00
+    regola va dritta           lungo  -0.03  lato  0.54  previsto/vero 1.00
+  48 passi (900 navi):
+    A attuale (media di 16)    lungo -18.33  lato  4.04  previsto/vero 0.77
+    B piu' probabile           lungo  -1.10  lato  6.82  previsto/vero 1.01
+    C mediana di 16            lungo -12.48  lato  4.31  previsto/vero 0.85
+    D una sola estrazione      lungo -14.42  lato  3.98  previsto/vero 0.83
+    E da SOG/COG (media 16)    lungo -14.60  lato  5.01  previsto/vero 0.84
+    F da SOG/COG (piu' prob.)  lungo  -0.88  lato  6.92  previsto/vero 1.02
+    regola va dritta           lungo  -0.08  lato  4.14  previsto/vero 1.01
+
+SOG mediana (nodi) al passo 3, 6, 12, 24, 48, 76
+  vera :  9.80,  9.80,  9.80,  9.80,  9.50,  9.00
+  A    :  9.62,  9.31,  8.41,  6.32,  3.07,  0.94
+  B    :  9.82,  9.83,  9.85,  9.84,  9.84,  9.62
+
+fatto in 190.7 s; risultati in /private/tmp/claude-503/-Users-wax/4a258ffd-3c67-4e55-9686-05faaa86c1af/scratchpad/orizzonti_varianti_300s_v3.json

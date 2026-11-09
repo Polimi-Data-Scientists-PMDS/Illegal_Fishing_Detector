@@ -1,0 +1,38 @@
+TensorFlow version: 2.21.0
+GPU available: []
+[DATI] 29650 sequenze dalla cache sequenze_block_2024-03-20_to_2024-03-31_clean_300s_8128d61e.npz
+[DATI] 39201 sequenze dalla cache sequenze_block_2024-05-01_to_2024-05-12_clean_300s_a8e4f8b3.npz
+[DATI] 42984 sequenze dalla cache sequenze_block_2024-07-10_to_2024-07-20_clean_300s_71062d63.npz
+[DATI] 33543 sequenze dalla cache sequenze_block_2024-09-20_to_2024-09-30_clean_300s_df818309.npz
+[DATI] 26143 sequenze dalla cache sequenze_block_2024-11-01_to_2024-11-10_clean_300s_2c8c762b.npz
+[DATI] 27605 sequenze dalla cache sequenze_block_2025-01-13_to_2025-01-22_clean_300s_01cb5c91.npz
+300 tratti, uguali a quelli salvati: True
+Modello v3 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v3/weights/weights_best.weights.h5
+punteggi delle altre prove: 518 s
+controllo ricalcolo: 0 punti diversi (deve essere 0)
+soglie nuove: 128 s
+
+mappe di soglie:
+  scorrevole  :    66437 punti,   318 celle, globale 4.21, estrema -22.57
+  storia>=8   :  1626099 punti,  2546 celle, globale 4.41, estrema -20.58
+  storia>=16  :  1076461 punti,  2104 celle, globale 4.43, estrema -20.44
+  storia>=24  :   534694 punti,  1577 celle, globale 4.40, estrema -20.98
+  consecutive :  1904192 punti,  2722 celle, globale 4.36, estrema -20.69
+
+tratti con un'anomalia dall'inizio in poi ('nessuna' = falsi allarmi su tutto il tratto)
+  prova                      CONSEC. (rif.)   scorr. attuale  scorr+storia>=8 scorr+storia>=16 scorr+storia>=24 scorr+b) consec.
+  nessuna                              9.3%             9.3%            11.3%            11.0%            11.7%            11.3%
+  salto@32                             5.3%            35.3%            41.3%            41.7%            40.7%            41.0%
+  salto@48                            44.0%            39.0%            46.7%            47.0%            43.3%            46.7%
+  velocita_incoerente@32             100.0%           100.0%           100.0%           100.0%           100.0%           100.0%
+  velocita_incoerente@48             100.0%           100.0%           100.0%           100.0%           100.0%           100.0%
+  giri_lenti@32                       62.0%            35.7%            68.0%            65.3%            60.0%            69.3%
+  giri_lenti@48                       65.3%            31.7%            66.3%            63.7%            57.7%            66.3%
+  deviazione_90@32                     5.3%            20.7%            27.7%            27.7%            26.3%            27.3%
+  deviazione_90@48                    21.7%            18.7%            23.3%            23.7%            22.7%            23.7%
+
+  sospetti sui normali                12.9%             9.5%            13.0%            12.7%            12.6%            12.8%
+    con storia >= 24                  10.9%             8.2%            11.2%            11.2%            11.1%            11.1%
+  giri@32 con soglia globale            12.7%            74.9%            16.1%            22.5%            31.6%            12.7%
+
+fatto in 696.5 s; risultati in /private/tmp/claude-503/-Users-wax/4a258ffd-3c67-4e55-9686-05faaa86c1af/scratchpad/indaga_soglie.json

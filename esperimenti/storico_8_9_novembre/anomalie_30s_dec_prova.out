@@ -1,0 +1,79 @@
+TensorFlow version: 2.21.0
+GPU available: []
+[A CONTRARIO DECIMATO] un punto ogni 10, su 24 punti
+[CADENZA 30 s] seq_len 320, anomalia dal punto 160, riscaldamento 30, a contrario su 24 punti
+
+[BUILD] block_2024-03-20_to_2024-03-31_clean_30s.csv
+  chunk 1 letto — sequenze finora: 1393  chunk 2 letto — sequenze finora: 2861  chunk 3 letto — sequenze finora: 3322
+[BUILD] finestre: 3751 | tenute 3456 | ormeggiate scartate 0 (0.0%) | con buchi > 3600s scartate 290
+[BUILD] salti oltre 50.0 nodi: punti impossibili tolti 0 (nelle finestre tenute) | finestre con un salto senza ritorno scartate 5
+[BUILD] Shape: x=(3456, 320, 8)  mask=(3456, 320)
+
+[BUILD] block_2024-05-01_to_2024-05-12_clean_30s.csv
+  chunk 1 letto — sequenze finora: 1183  chunk 2 letto — sequenze finora: 2612  chunk 3 letto — sequenze finora: 3841
+[BUILD] finestre: 4757 | tenute 4068 | ormeggiate scartate 0 (0.0%) | con buchi > 3600s scartate 669
+[BUILD] salti oltre 50.0 nodi: punti impossibili tolti 1 (nelle finestre tenute) | finestre con un salto senza ritorno scartate 20
+[BUILD] Shape: x=(4068, 320, 8)  mask=(4068, 320)
+
+[BUILD] block_2024-07-10_to_2024-07-20_clean_30s.csv
+  chunk 1 letto — sequenze finora: 1110  chunk 2 letto — sequenze finora: 2393  chunk 3 letto — sequenze finora: 3611  chunk 4 letto — sequenze finora: 3655
+[BUILD] finestre: 4996 | tenute 3943 | ormeggiate scartate 0 (0.0%) | con buchi > 3600s scartate 1032
+[BUILD] salti oltre 50.0 nodi: punti impossibili tolti 1 (nelle finestre tenute) | finestre con un salto senza ritorno scartate 21
+[BUILD] Shape: x=(3943, 320, 8)  mask=(3943, 320)
+
+[BUILD] block_2024-09-20_to_2024-09-30_clean_30s.csv
+  chunk 1 letto — sequenze finora: 1305  chunk 2 letto — sequenze finora: 2651  chunk 3 letto — sequenze finora: 3248
+[BUILD] finestre: 3985 | tenute 3452 | ormeggiate scartate 0 (0.0%) | con buchi > 3600s scartate 523
+[BUILD] salti oltre 50.0 nodi: punti impossibili tolti 0 (nelle finestre tenute) | finestre con un salto senza ritorno scartate 10
+[BUILD] Shape: x=(3452, 320, 8)  mask=(3452, 320)
+
+[BUILD] block_2024-11-01_to_2024-11-10_clean_30s.csv
+  chunk 1 letto — sequenze finora: 1409  chunk 2 letto — sequenze finora: 2785  chunk 3 letto — sequenze finora: 2833
+[BUILD] finestre: 3271 | tenute 2944 | ormeggiate scartate 0 (0.0%) | con buchi > 3600s scartate 316
+[BUILD] salti oltre 50.0 nodi: punti impossibili tolti 0 (nelle finestre tenute) | finestre con un salto senza ritorno scartate 11
+[BUILD] Shape: x=(2944, 320, 8)  mask=(2944, 320)
+
+[BUILD] block_2025-01-13_to_2025-01-22_clean_30s.csv
+  chunk 1 letto — sequenze finora: 1431  chunk 2 letto — sequenze finora: 2821  chunk 3 letto — sequenze finora: 2899
+[BUILD] finestre: 3319 | tenute 3002 | ormeggiate scartate 0 (0.0%) | con buchi > 3600s scartate 306
+[BUILD] salti oltre 50.0 nodi: punti impossibili tolti 0 (nelle finestre tenute) | finestre con un salto senza ritorno scartate 11
+[BUILD] Shape: x=(3002, 320, 8)  mask=(3002, 320)
+[DATI] soglie da 2000 sequenze (['2024-03-20', '2024-05-01', '2024-07-10', '2024-09-20']); prova su 100 sequenze piene in movimento e 100 non ormeggiate (['2024-11-01', '2025-01-13'])
+[DATI] anomalie inserite in 1 s
+Modello v5 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/30s_campione6_v5/weights/weights_epoch003.weights.h5
+
+==================== 30s_campione6_v5:3: soglia globale 4.15, 1252 celle con soglia propria
+quota di punti sospetti dal punto 160 (normale atteso circa 10%):
+  nessuna 10.6%  salto 11.0%  velocita_incoerente 99.9%  giri_lenti 10.2%  deviazione_90 8.7%
+sequenze con un segmento anomalo dal punto 160 (per epsilon; 'nessuna' = falsi allarmi):
+  anomalia                  0.1   0.0091    0.001   0.0001    1e-06    1e-09
+  nessuna                 10.0%     7.0%     6.0%     4.0%     2.0%     2.0%
+  salto                   12.0%     7.0%     6.0%     5.0%     2.0%     1.0%
+  velocita_incoerente    100.0%   100.0%   100.0%   100.0%   100.0%   100.0%
+  giri_lenti              12.0%     7.0%     5.0%     3.0%     3.0%     1.0%
+  deviazione_90           12.0%     8.0%     6.0%     3.0%     3.0%     1.0%
+  normali lente           40.0%    40.0%    20.0%    20.0%     0.0%     0.0%   (n 5, intera sequenza, punti sospetti 28.6%)
+  normali movimento        5.3%     4.2%     4.2%     4.2%     2.1%     1.1%   (n 95, intera sequenza, punti sospetti 12.3%)
+epsilon scelto sulla calibrazione (falsi allarmi <= 1%): 1e-06
+punto estremo da solo (F7b): sequenze con almeno un punto sotto la soglia estrema, per quantile
+  anomalia                0.001   0.0003   0.0001    1e-05   soglie -242.3 -488.5 -834.6 -1743.6
+  nessuna                 10.0%     3.0%     0.0%     0.0%
+  salto                  100.0%   100.0%   100.0%    96.0%
+  velocita_incoerente    100.0%    33.0%    25.0%    16.0%
+  giri_lenti              48.0%    22.0%     7.0%     0.0%
+  deviazione_90           60.0%    26.0%     3.0%     0.0%
+  normali lente            0.0%     0.0%     0.0%     0.0%
+  normali movimento        8.4%     6.3%     2.1%     0.0%
+  calibrazione             9.0%     4.0%     1.0%     0.0%
+rilevamento completo: a contrario con epsilon 1e-06 oppure punto estremo, per quantile
+  anomalia                0.001   0.0003   0.0001    1e-05
+  nessuna                 11.0%     4.0%     2.0%     2.0%
+  salto                  100.0%   100.0%   100.0%    98.0%
+  velocita_incoerente    100.0%   100.0%   100.0%   100.0%
+  giri_lenti              50.0%    24.0%    10.0%     3.0%
+  deviazione_90           62.0%    28.0%     6.0%     3.0%
+  normali lente            0.0%     0.0%     0.0%     0.0%
+  normali movimento       10.5%     8.4%     4.2%     2.1%
+  calibrazione            10.0%     5.0%     3.0%     2.0%
+
+[FATTO] 164.1 s — risultati in /private/tmp/claude-503/-Users-wax/4a258ffd-3c67-4e55-9686-05faaa86c1af/scratchpad/anomalie_campione_decimato/30s/test_anomalie.json

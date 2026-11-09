@@ -1,0 +1,105 @@
+TensorFlow version: 2.21.0
+GPU available: []
+Modello v1 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s/weights/weights_epoch040.weights.h5
+Modello v2 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v2/weights/weights_best.weights.h5
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001
+Modello v1 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s/weights/weights_epoch040.weights.h5
+Punteggio del punto futuro: 16.04 | soglia della sua cella: 0.00
+Valutate 4 finestre (12 passi = 1 h nel futuro)
+  distanza_km: mediana 6.394, media 7.049
+  regola_dritta_distanza_km: mediana 0.000, media 0.000
+  SOG_diff: mediana 0.520, media 0.808
+  COG_diff_deg: mediana 0.704, media 1.004
+Valutate 2 finestre (12 passi = 1 h nel futuro)
+  distanza_km: mediana 8.725, media 8.725
+  regola_dritta_distanza_km: mediana 0.000, media 0.000
+  SOG_diff: mediana 1.433, media 1.433
+  COG_diff_deg: mediana 1.946, media 1.946
+Punteggio del punto futuro: 16.55 | soglia della sua cella (sospetto): 1000000000.00 | soglia estrema (anomalo): -1000000000.00
+Punteggio del punto futuro: 16.38 | soglia della sua cella (sospetto): 1000000000.00 | soglia estrema (anomalo): 1000000000.00
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001
+Modello v1 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s/weights/weights_epoch040.weights.h5
+Modello v1 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s/weights/weights_epoch040.weights.h5
+Modello v2 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v2/weights/weights_best.weights.h5
+Modello v3 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v3/weights/weights_best.weights.h5
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001
+
+[BUILD] block_2024-03-20_to_2024-03-31_clean_300s.csv
+  chunk 1 letto — sequenze finora: 2
+[BUILD] finestre: 3 | tenute 2 | ormeggiate scartate 0 (0.0%) | con buchi > 3600s scartate 0
+[BUILD] salti oltre 50.0 nodi: punti impossibili tolti 1 (nelle finestre tenute) | finestre con un salto senza ritorno scartate 1
+[BUILD] Shape: x=(2, 32, 8)  mask=(2, 32)
+
+[BUILD] block_2024-03-20_to_2024-03-31_clean_300s.csv
+  chunk 1 letto — sequenze finora: 3
+[BUILD] finestre: 3 | tenute 3 | ormeggiate scartate 0 (0.0%) | con buchi > 3600s scartate 0
+[BUILD] Shape: x=(3, 32, 8)  mask=(3, 32)
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=57.000000, std=1.414214
+  Longitude: mean=0.000000, std=0.000001
+  dN: mean=0.000000, std=0.000001
+  dE: mean=0.000000, std=0.000001
+  SOG: mean=0.000000, std=0.000001
+  COG_sin: mean=0.000000, std=0.000001
+  COG_cos: mean=0.000000, std=0.000001
+  delta_t: mean=300.000000, std=0.000001
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001

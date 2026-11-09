@@ -1,0 +1,13 @@
+TensorFlow version: 2.21.0
+GPU available: []
+[DATI] 29650 sequenze dalla cache sequenze_block_2024-03-20_to_2024-03-31_clean_300s_8128d61e.npz
+[DATI] 39201 sequenze dalla cache sequenze_block_2024-05-01_to_2024-05-12_clean_300s_a8e4f8b3.npz
+[DATI] 42984 sequenze dalla cache sequenze_block_2024-07-10_to_2024-07-20_clean_300s_71062d63.npz
+[DATI] 33543 sequenze dalla cache sequenze_block_2024-09-20_to_2024-09-30_clean_300s_df818309.npz
+[DATI] 26143 sequenze dalla cache sequenze_block_2024-11-01_to_2024-11-10_clean_300s_2c8c762b.npz
+[DATI] 27605 sequenze dalla cache sequenze_block_2025-01-13_to_2025-01-22_clean_300s_01cb5c91.npz
+[DATI] soglie 20000, prova 1000, normali 2000, calibrazione 1000; 17 s
+  300s_v9c_lungo:best: oggi pronto (epsilon 1e-09) in 64 s
+WARNING:tensorflow:5 out of the last 84 calls to <function crea_rollout.<locals>.f at 0x16e077420> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+WARNING:tensorflow:6 out of the last 87 calls to <function crea_rollout.<locals>.f at 0x16e077420> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+  300s_v9c_lungo:best: salvato in 147 s

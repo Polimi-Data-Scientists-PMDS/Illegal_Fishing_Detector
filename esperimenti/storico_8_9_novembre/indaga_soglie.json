@@ -1,0 +1,134 @@
+{
+  "controllo": 0,
+  "soglie": {
+    "scorrevole": {
+      "n_punti": 66437,
+      "celle": 318,
+      "globale": 4.205467987060547,
+      "estrema": -22.574144119262694
+    },
+    "storia>=8": {
+      "n_punti": 1626099,
+      "celle": 2546,
+      "globale": 4.408098602294923,
+      "estrema": -20.576514602661135
+    },
+    "storia>=16": {
+      "n_punti": 1076461,
+      "celle": 2104,
+      "globale": 4.427220821380615,
+      "estrema": -20.440817565917968
+    },
+    "storia>=24": {
+      "n_punti": 534694,
+      "celle": 1577,
+      "globale": 4.401962471008301,
+      "estrema": -20.98010320854187
+    },
+    "consecutive": {
+      "n_punti": 1904192,
+      "celle": 2722,
+      "globale": 4.355409431457519,
+      "estrema": -20.693755334854124
+    }
+  },
+  "prove": {
+    "nessuna": {
+      "CONSEC. (rif.)": 0.09333333333333334,
+      "scorr. attuale": 0.09333333333333334,
+      "scorr+storia>=8": 0.11333333333333333,
+      "scorr+storia>=16": 0.11,
+      "scorr+storia>=24": 0.11666666666666667,
+      "scorr+b) consec.": 0.11333333333333333
+    },
+    "salto@32": {
+      "CONSEC. (rif.)": 0.05333333333333334,
+      "scorr. attuale": 0.35333333333333333,
+      "scorr+storia>=8": 0.41333333333333333,
+      "scorr+storia>=16": 0.4166666666666667,
+      "scorr+storia>=24": 0.4066666666666667,
+      "scorr+b) consec.": 0.41
+    },
+    "salto@48": {
+      "CONSEC. (rif.)": 0.44,
+      "scorr. attuale": 0.39,
+      "scorr+storia>=8": 0.4666666666666667,
+      "scorr+storia>=16": 0.47,
+      "scorr+storia>=24": 0.43333333333333335,
+      "scorr+b) consec.": 0.4666666666666667
+    },
+    "velocita_incoerente@32": {
+      "CONSEC. (rif.)": 1.0,
+      "scorr. attuale": 1.0,
+      "scorr+storia>=8": 1.0,
+      "scorr+storia>=16": 1.0,
+      "scorr+storia>=24": 1.0,
+      "scorr+b) consec.": 1.0
+    },
+    "velocita_incoerente@48": {
+      "CONSEC. (rif.)": 1.0,
+      "scorr. attuale": 1.0,
+      "scorr+storia>=8": 1.0,
+      "scorr+storia>=16": 1.0,
+      "scorr+storia>=24": 1.0,
+      "scorr+b) consec.": 1.0
+    },
+    "giri_lenti@32": {
+      "CONSEC. (rif.)": 0.62,
+      "scorr. attuale": 0.3566666666666667,
+      "scorr+storia>=8": 0.68,
+      "scorr+storia>=16": 0.6533333333333333,
+      "scorr+storia>=24": 0.6,
+      "scorr+b) consec.": 0.6933333333333334
+    },
+    "giri_lenti@48": {
+      "CONSEC. (rif.)": 0.6533333333333333,
+      "scorr. attuale": 0.31666666666666665,
+      "scorr+storia>=8": 0.6633333333333333,
+      "scorr+storia>=16": 0.6366666666666667,
+      "scorr+storia>=24": 0.5766666666666667,
+      "scorr+b) consec.": 0.6633333333333333
+    },
+    "deviazione_90@32": {
+      "CONSEC. (rif.)": 0.05333333333333334,
+      "scorr. attuale": 0.20666666666666667,
+      "scorr+storia>=8": 0.27666666666666667,
+      "scorr+storia>=16": 0.27666666666666667,
+      "scorr+storia>=24": 0.2633333333333333,
+      "scorr+b) consec.": 0.2733333333333333
+    },
+    "deviazione_90@48": {
+      "CONSEC. (rif.)": 0.21666666666666667,
+      "scorr. attuale": 0.18666666666666668,
+      "scorr+storia>=8": 0.23333333333333334,
+      "scorr+storia>=16": 0.23666666666666666,
+      "scorr+storia>=24": 0.22666666666666666,
+      "scorr+b) consec.": 0.23666666666666666
+    }
+  },
+  "sospetti sui normali": {
+    "CONSEC. (rif.)": 0.12858737244897958,
+    "scorr. attuale": 0.09540506976404413,
+    "scorr+storia>=8": 0.12962962962962962,
+    "scorr+storia>=16": 0.12736503762144788,
+    "scorr+storia>=24": 0.126232741617357,
+    "scorr+b) consec.": 0.1282051282051282
+  },
+  "con storia >= 24": {
+    "CONSEC. (rif.)": 0.109375,
+    "scorr. attuale": 0.08205318605838399,
+    "scorr+storia>=8": 0.11198774771429898,
+    "scorr+storia>=16": 0.11180210702185919,
+    "scorr+storia>=24": 0.11119877477142989,
+    "scorr+b) consec.": 0.11115236459831995
+  },
+  "giri@32 con soglia globale": {
+    "CONSEC. (rif.)": 0.12666666666666668,
+    "scorr. attuale": 0.7486458333333333,
+    "scorr+storia>=8": 0.16125,
+    "scorr+storia>=16": 0.22463541666666667,
+    "scorr+storia>=24": 0.31614583333333335,
+    "scorr+b) consec.": 0.12666666666666668
+  },
+  "secondi": 696.5
+}

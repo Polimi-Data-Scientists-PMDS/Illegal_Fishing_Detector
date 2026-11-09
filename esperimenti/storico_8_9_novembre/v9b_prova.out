@@ -1,0 +1,12 @@
+TensorFlow version: 2.21.0
+GPU available: []
+  corrente passo 500: elbo -16.8864 passi 0.5605
+  corrente passo 1000: elbo -17.0065 passi 0.5518
+  corrente passo 1500: elbo -17.0508 passi 0.5470
+  corrente passo 2000: elbo -16.8576 passi 0.5642
+  corrente passo 2500: elbo -17.0197 passi 0.5450
+  corrente passo 3000: elbo -16.9787 passi 0.5515
+  corrente passo 3500: elbo -17.0022 passi 0.5484
+  corrente passo 4000: elbo -16.9999 passi 0.5571
+base corrente (da 300s_v5 epoca 28, lambda 1.0): 4000 passi in 237 s, ELBO -16.8052 passi 0.5702
+  errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 514 m (3386) regola 582 m (5342), meglio nel 58%; 12 passi modello 1424 m (8599) regola 2165 m (13682), meglio nel 64%

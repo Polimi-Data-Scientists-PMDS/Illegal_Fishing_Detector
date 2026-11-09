@@ -1,0 +1,225 @@
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'prior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'prior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'approximate_posterior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''NormalApproximatePosterior.condition() missing 1 required keyword-only argument: 'prior_mu'''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'approximate_posterior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'generative' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'generative', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+../Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'prior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'prior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'approximate_posterior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''NormalApproximatePosterior.condition() missing 1 required keyword-only argument: 'prior_mu'''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'approximate_posterior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'generative' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'generative', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+........./Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'prior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'prior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'approximate_posterior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''NormalApproximatePosterior.condition() missing 1 required keyword-only argument: 'prior_mu'''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'approximate_posterior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'generative' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'generative', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+..../Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'prior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'prior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'approximate_posterior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''NormalApproximatePosterior.condition() missing 1 required keyword-only argument: 'prior_mu'''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'approximate_posterior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'generative' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'generative', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+.../Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'prior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'prior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'approximate_posterior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''NormalApproximatePosterior.condition() missing 1 required keyword-only argument: 'prior_mu'''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'approximate_posterior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'generative' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'generative', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+../Users/wax/codici/Illegal_Fishing_Detector/test/test_marcs.py:414: ResourceWarning: unclosed file <_io.TextIOWrapper name='/Users/wax/codici/Illegal_Fishing_Detector/training/colab/MARCS_colab.ipynb' mode='r' encoding='utf-8'>
+  nb = json.load(open(NB_PATH, encoding="utf-8"))
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+..../Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'prior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'prior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'approximate_posterior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''NormalApproximatePosterior.condition() missing 1 required keyword-only argument: 'prior_mu'''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'approximate_posterior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'generative' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'generative', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+....../Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'prior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'prior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'approximate_posterior' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''NormalApproximatePosterior.condition() missing 1 required keyword-only argument: 'prior_mu'''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'approximate_posterior', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:1566: UserWarning: Layer 'generative' looks like it has unbuilt state, but Keras is not able to trace the layer `call()` in order to build it automatically. Possible causes:
+1. The `call()` method of your layer may be crashing. Try to `__call__()` the layer eagerly on some test input first to see if it works. E.g. `x = np.random.random((3, 4)); y = layer(x)`
+2. If the `call()` method is correct, then you may need to implement the `def build(self, input_shape)` method on your layer. It should create all variables used by the layer (e.g. by calling `layer.build()` on all its children layers).
+Exception encountered: ''List argument 'values' to 'ConcatV2' Op with length 0 shorter than minimum length 2.''
+  warnings.warn(
+/Users/wax/codici/venv_marcs/lib/python3.11/site-packages/keras/src/layers/layer.py:427: UserWarning: `build()` was called on layer 'generative', however the layer does not have a `build()` method implemented and it looks like it has unbuilt state. This will cause the layer to be marked as built, despite not being actually built, which may cause failures down the line. Make sure to implement a proper `build()` method.
+  warnings.warn(
+....
+----------------------------------------------------------------------
+Ran 34 tests in 23.265s
+
+OK
+TensorFlow version: 2.21.0
+GPU available: []
+Modello v1 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s/weights/weights_epoch040.weights.h5
+Modello v2 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v2/weights/weights_best.weights.h5
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001
+Modello v1 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s/weights/weights_epoch040.weights.h5
+Punteggio del punto futuro: 16.00 | soglia della sua cella: 0.00
+Valutate 4 finestre (12 passi = 1 h nel futuro)
+  distanza_km: mediana 6.394, media 7.049
+  regola_dritta_distanza_km: mediana 0.000, media 0.000
+  SOG_diff: mediana 0.520, media 0.808
+  COG_diff_deg: mediana 0.704, media 1.004
+Punteggio del punto futuro: 16.04 | soglia della sua cella (sospetto): 1000000000.00 | soglia estrema (anomalo): -1000000000.00
+Punteggio del punto futuro: 16.38 | soglia della sua cella (sospetto): 1000000000.00 | soglia estrema (anomalo): 1000000000.00
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001
+Modello v1 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s/weights/weights_epoch040.weights.h5
+Modello v1 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s/weights/weights_epoch040.weights.h5
+Modello v2 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v2/weights/weights_best.weights.h5
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=57.000000, std=1.414214
+  Longitude: mean=0.000000, std=0.000001
+  dN: mean=0.000000, std=0.000001
+  dE: mean=0.000000, std=0.000001
+  SOG: mean=0.000000, std=0.000001
+  COG_sin: mean=0.000000, std=0.000001
+  COG_cos: mean=0.000000, std=0.000001
+  delta_t: mean=300.000000, std=0.000001
+[STATS] Normalizzazione calcolata (sequenze tenute):
+  Latitude: mean=55.566750, std=0.152972
+  Longitude: mean=10.948204, std=0.414778
+  dN: mean=478.854847, std=910.397867
+  dE: mean=-207.673814, std=1438.960617
+  SOG: mean=9.460000, std=6.657807
+  COG_sin: mean=0.099812, std=0.680759
+  COG_cos: mean=0.253483, std=0.679964
+  delta_t: mean=300.000000, std=0.000001

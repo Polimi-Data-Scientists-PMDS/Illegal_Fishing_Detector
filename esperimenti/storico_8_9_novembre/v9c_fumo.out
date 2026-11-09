@@ -1,0 +1,6 @@
+TensorFlow version: 2.21.0
+GPU available: []
+pesi copiati: differenza massima con la v5 0.0e+00 (deve essere 0)
+fiducia a zero: v9b ELBO -15.3719 passi 0.5903 | v9c ELBO -15.3719 passi 0.5903 (devono coincidere a meno del rumore)
+20 passi di training senza errori; la fiducia si e' mossa di 9.13e-04 (deve essere > 0)
+salva e rileggi: differenza 0.0e+00 (deve essere 0)

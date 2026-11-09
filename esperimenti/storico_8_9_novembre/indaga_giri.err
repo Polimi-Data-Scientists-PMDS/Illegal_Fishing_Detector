@@ -1,0 +1,8 @@
+/private/tmp/claude-503/-Users-wax/4a258ffd-3c67-4e55-9686-05faaa86c1af/scratchpad/indaga_giri.py:170: RuntimeWarning: All-NaN slice encountered
+  return {"n": len(S), "sospetti": S.mean(0).tolist(), "calo_mediano": np.nanmedian(D, 0).tolist(),
+/private/tmp/claude-503/-Users-wax/4a258ffd-3c67-4e55-9686-05faaa86c1af/scratchpad/indaga_giri.py:171: RuntimeWarning: All-NaN slice encountered
+  "punteggio_mediano": np.nanmedian(P, 0).tolist()}
+/private/tmp/claude-503/-Users-wax/4a258ffd-3c67-4e55-9686-05faaa86c1af/scratchpad/indaga_giri.py:170: RuntimeWarning: All-NaN slice encountered
+  return {"n": len(S), "sospetti": S.mean(0).tolist(), "calo_mediano": np.nanmedian(D, 0).tolist(),
+/private/tmp/claude-503/-Users-wax/4a258ffd-3c67-4e55-9686-05faaa86c1af/scratchpad/indaga_giri.py:171: RuntimeWarning: All-NaN slice encountered
+  "punteggio_mediano": np.nanmedian(P, 0).tolist()}

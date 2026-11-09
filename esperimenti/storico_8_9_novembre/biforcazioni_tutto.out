@@ -1,0 +1,73 @@
+finestre: training 392,144, validazione 96,885 (1 s)
+
+=== 6 passi (30 min): punti in movimento training 4,578,001, validazione 1,155,509
+-- caselle 0.05 gradi x 16 direzioni: 19,528 gruppi con >= 40 punti, 999 bivi (5.1%); punti di training nei bivi 3.2% (2 s)
+   validazione: nei gruppi 75.3% dei punti, nei bivi 2.8%; errore 'media' dei punti nei bivi = 8.7% dell'errore totale nei gruppi
+   previsione          bivi: mediana    media      p90 |  tutti: mediana    media | ramo indovinato
+   va dritta                  4032 m   4981 m  11059 m |           574 m   1712 m | 
+   media                      2013 m   2805 m   5851 m |           600 m   1217 m | 
+   ramo piu' comune           1544 m   2742 m   6646 m |           591 m   1214 m | 75%
+   ramo giusto                1103 m   1714 m   3660 m |           588 m   1176 m | 100%
+   ramo da arrivo             1440 m   2602 m   6320 m |           591 m   1209 m | 78%
+   ramo da cella              1399 m   2604 m   6389 m |           590 m   1209 m | 78%
+   ramo da velocita           1480 m   2637 m   6416 m |           591 m   1210 m | 77%
+   bivi piu' grandi (centro della casella, direzione, rami in gradi e quota del primo):
+     55.225 N 14.275 E, rotta ~213.8 gradi,  3065 punti:   +0.4 (83%) /  +42.7 (17%)
+     55.275 N 14.325 E, rotta ~213.8 gradi,  2913 punti:   +1.3 (70%) /  +25.1 (30%)
+     55.475 N 12.725 E, rotta ~ 11.2 gradi,  2810 punti:   -7.2 (74%) /  +21.0 (26%)
+     55.325 N 12.625 E, rotta ~191.2 gradi,  2682 punti:  -54.1 (74%) /   -9.1 (26%)
+     56.025 N 12.675 E, rotta ~ 78.8 gradi,  2401 punti: -164.3 (19%) / +146.6 (81%)
+     56.025 N 12.625 E, rotta ~258.8 gradi,  2212 punti: -110.6 (15%) / +169.4 (85%)
+     54.525 N 11.225 E, rotta ~191.2 gradi,  1886 punti: -153.3 (54%) /  -11.7 (46%)
+     54.275 N 12.075 E, rotta ~ 33.8 gradi,  1740 punti:   -7.9 (85%) / +149.4 (15%)
+     54.625 N 11.325 E, rotta ~ 11.2 gradi,  1691 punti: -122.2 (15%) /   +3.3 (85%)
+     55.475 N 8.425 E, rotta ~213.8 gradi,  1453 punti: -158.0 (85%) /  +99.3 (15%)
+     57.725 N 11.675 E, rotta ~ 78.8 gradi,  1319 punti:  -16.7 (39%) / +168.9 (61%)
+     55.475 N 8.425 E, rotta ~ 33.8 gradi,  1300 punti: -163.5 (78%) /  +89.4 (22%)
+-- caselle 0.1 gradi x 16 direzioni: 15,334 gruppi con >= 40 punti, 819 bivi (5.3%); punti di training nei bivi 3.6% (3 s)
+   validazione: nei gruppi 89.4% dei punti, nei bivi 3.2%; errore 'media' dei punti nei bivi = 8.2% dell'errore totale nei gruppi
+   previsione          bivi: mediana    media      p90 |  tutti: mediana    media | ramo indovinato
+   va dritta                  3174 m   4410 m  10441 m |           581 m   1719 m | 
+   media                      2395 m   3166 m   6781 m |           697 m   1385 m | 
+   ramo piu' comune           1714 m   3009 m   7797 m |           686 m   1380 m | 76%
+   ramo giusto                1236 m   1914 m   4300 m |           682 m   1340 m | 100%
+   ramo da arrivo             1595 m   2813 m   7247 m |           685 m   1373 m | 80%
+   ramo da cella              1517 m   2675 m   6700 m |           684 m   1368 m | 81%
+   ramo da velocita           1624 m   2942 m   7640 m |           685 m   1377 m | 78%
+
+=== 12 passi (60 min): punti in movimento training 3,113,327, validazione 785,285
+-- caselle 0.05 gradi x 16 direzioni: 13,870 gruppi con >= 40 punti, 1,124 bivi (8.1%); punti di training nei bivi 4.9% (2 s)
+   validazione: nei gruppi 70.2% dei punti, nei bivi 4.1%; errore 'media' dei punti nei bivi = 11.4% dell'errore totale nei gruppi
+   previsione          bivi: mediana    media      p90 |  tutti: mediana    media | ramo indovinato
+   va dritta                  7969 m  10794 m  25180 m |          2054 m   4702 m | 
+   media                      4117 m   5568 m  11645 m |          1604 m   2860 m | 
+   ramo piu' comune           2873 m   5426 m  13812 m |          1567 m   2852 m | 75%
+   ramo giusto                2141 m   3402 m   7499 m |          1549 m   2733 m | 100%
+   ramo da arrivo             2798 m   5274 m  13398 m |          1565 m   2843 m | 76%
+   ramo da cella              2784 m   5227 m  13422 m |          1564 m   2840 m | 77%
+   ramo da velocita           2785 m   5194 m  13390 m |          1565 m   2838 m | 76%
+   bivi piu' grandi (centro della casella, direzione, rami in gradi e quota del primo):
+     55.275 N 14.375 E, rotta ~213.8 gradi,  2263 punti:   +0.9 (82%) /  +29.9 (18%)
+     55.225 N 14.275 E, rotta ~213.8 gradi,  2194 punti:   +2.7 (82%) /  +47.7 (18%)
+     55.275 N 14.325 E, rotta ~213.8 gradi,  2009 punti:   +0.8 (63%) /  +37.6 (37%)
+     55.475 N 12.725 E, rotta ~ 11.2 gradi,  1978 punti:   -9.9 (75%) /  +27.2 (25%)
+     57.725 N 11.675 E, rotta ~ 56.2 gradi,  1963 punti: -170.6 (47%) /  +22.8 (53%)
+     55.325 N 12.625 E, rotta ~191.2 gradi,  1949 punti:  -66.3 (77%) /  -10.8 (23%)
+     55.375 N 12.625 E, rotta ~191.2 gradi,  1948 punti:  -52.2 (70%) /  -11.1 (30%)
+     54.475 N 12.175 E, rotta ~191.2 gradi,  1770 punti:   +6.7 (15%) /  +58.6 (85%)
+     54.625 N 11.325 E, rotta ~ 33.8 gradi,  1366 punti: -169.4 (29%) / +167.7 (71%)
+     54.275 N 12.075 E, rotta ~ 33.8 gradi,  1236 punti: -159.3 (41%) / +150.9 (59%)
+     55.475 N 8.325 E, rotta ~236.2 gradi,  1206 punti: -122.3 (15%) /  +18.2 (85%)
+     56.775 N 11.875 E, rotta ~168.8 gradi,  1100 punti:   +5.9 (40%) /  +40.6 (60%)
+-- caselle 0.1 gradi x 16 direzioni: 11,723 gruppi con >= 40 punti, 962 bivi (8.2%); punti di training nei bivi 5.4% (2 s)
+   validazione: nei gruppi 85.7% dei punti, nei bivi 4.5%; errore 'media' dei punti nei bivi = 10.1% dell'errore totale nei gruppi
+   previsione          bivi: mediana    media      p90 |  tutti: mediana    media | ramo indovinato
+   va dritta                  7438 m  10095 m  22918 m |          2027 m   4645 m | 
+   media                      4722 m   6217 m  12740 m |          1852 m   3213 m | 
+   ramo piu' comune           3414 m   5982 m  14872 m |          1810 m   3201 m | 75%
+   ramo giusto                2516 m   3800 m   8280 m |          1791 m   3087 m | 100%
+   ramo da arrivo             3332 m   5829 m  14364 m |          1809 m   3193 m | 77%
+   ramo da cella              3240 m   5682 m  14042 m |          1807 m   3185 m | 78%
+   ramo da velocita           3295 m   5683 m  13978 m |          1808 m   3185 m | 77%
+
+fatto in 13 s -> biforcazioni.json

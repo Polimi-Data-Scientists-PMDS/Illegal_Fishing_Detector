@@ -1,0 +1,27 @@
+TensorFlow version: 2.21.0
+GPU available: []
+[CADENZA 300 s] finestre 32, anomalia dal punto 16, orizzonte 30 min = 6 passi, 23 partenze, centro medoide, K 8, ventaglio latente
+[DATI] 5178 sequenze dalla cache sequenze_block_2024-03-20_to_2024-03-31_clean_300s_4c2be88c.npz
+[DATI] 6675 sequenze dalla cache sequenze_block_2024-05-01_to_2024-05-12_clean_300s_66bd12f6.npz
+[DATI] 7260 sequenze dalla cache sequenze_block_2024-07-10_to_2024-07-20_clean_300s_ccb2de68.npz
+[DATI] 5627 sequenze dalla cache sequenze_block_2024-09-20_to_2024-09-30_clean_300s_c1aad408.npz
+[DATI] 4463 sequenze dalla cache sequenze_block_2024-11-01_to_2024-11-10_clean_300s_b38e9115.npz
+[DATI] 4489 sequenze dalla cache sequenze_block_2025-01-13_to_2025-01-22_clean_300s_827afd26.npz
+[DATI] soglie 12043, prova 1000, normali 2000, calibrazione 1000; 11 s
+Modello v5 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v5/weights/weights_best.weights.h5
+  300s_v5:best: rilevamento di oggi pronto (epsilon 1e-09) in 21 s
+  300s_v5:best: punteggi a orizzonte in 81 s; soglie {'0.01': -79.40902954101563, '0.003': -116.02481707763671, '0.001': -154.7173991394043, '0.0003': -190.76863125610353}
+
+==== 300s_v5:best (300 s, orizzonte 30 min): sequenze trovate dal punto 16
+                                salto velocita_i giri_lenti deviazione   falsi: nessuna  calibr.  movimento  lente
+  oggi                          88.0%      89.4%      53.0%      38.8%            1.5%     1.6%       2.2%   1.0%
+  orizzonte q=0.01              14.0%       8.5%      58.7%      66.6%           15.0%    11.1%      17.9%   0.0%
+  orizzonte q=0.003              4.8%       1.3%      47.5%      57.8%            4.1%     3.2%       7.5%   0.0%
+  orizzonte q=0.001              1.3%       0.6%      27.9%      47.6%            1.6%     0.9%       2.6%   0.0%
+  orizzonte q=0.0003             0.5%       0.1%      11.9%      36.0%            0.3%     0.3%       0.5%   0.0%
+  oggi + orizz. q=0.01          90.8%      91.0%      74.7%      69.2%           16.2%    12.7%      19.5%   1.0%
+  oggi + orizz. q=0.003         89.2%      89.9%      69.6%      62.4%            5.6%     4.8%       9.2%   1.0%
+  oggi + orizz. q=0.001         88.4%      89.8%      62.4%      55.2%            3.1%     2.5%       4.6%   1.0%
+  oggi + orizz. q=0.0003        88.2%      89.4%      57.2%      47.5%            1.8%     1.9%       2.5%   1.0%
+  (81 s)
+fatto in 91.8 s -> punteggio_orizzonte_300s_30min_campione_finale.json

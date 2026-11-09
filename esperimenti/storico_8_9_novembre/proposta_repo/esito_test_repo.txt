@@ -1,0 +1,3 @@
+Ran 73 tests in 58.047s
+OK
+moduli usati: /private/tmp/claude-503/-Users-wax/4a258ffd-3c67-4e55-9686-05faaa86c1af/scratchpad/proposta_repo/train_in_locale.py

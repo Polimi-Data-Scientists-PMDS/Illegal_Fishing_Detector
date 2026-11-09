@@ -1,0 +1,61 @@
+TensorFlow version: 2.21.0
+GPU available: []
+[DATI] 29650 sequenze dalla cache sequenze_block_2024-03-20_to_2024-03-31_clean_300s_8128d61e.npz
+[DATI] 39201 sequenze dalla cache sequenze_block_2024-05-01_to_2024-05-12_clean_300s_a8e4f8b3.npz
+[DATI] 42984 sequenze dalla cache sequenze_block_2024-07-10_to_2024-07-20_clean_300s_71062d63.npz
+[DATI] 33543 sequenze dalla cache sequenze_block_2024-09-20_to_2024-09-30_clean_300s_df818309.npz
+[DATI] 26143 sequenze dalla cache sequenze_block_2024-11-01_to_2024-11-10_clean_300s_2c8c762b.npz
+[DATI] 27605 sequenze dalla cache sequenze_block_2025-01-13_to_2025-01-22_clean_300s_01cb5c91.npz
+[DATI] soglie da 20000 sequenze (['2024-03-20', '2024-05-01', '2024-07-10', '2024-09-20']); prova su 3000 sequenze piene in movimento e 5000 non ormeggiate (['2024-11-01', '2025-01-13'])
+[DATI] anomalie inserite in 26 s
+Modello v9c caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v9c_36/weights/weights_best.weights.h5
+
+==================== 300s_v9c_36:best: soglia globale 6.97, 1570 celle con soglia propria
+quota di punti sospetti dal punto 16 (normale atteso circa 10%):
+  nessuna 9.8%  salto 17.4%  velocita_incoerente 96.7%  giri_lenti 68.7%  deviazione_90 13.8%
+sequenze con un segmento anomalo dal punto 16 (per epsilon; 'nessuna' = falsi allarmi):
+  anomalia                  0.1   0.0091    0.001   0.0001    1e-06    1e-09
+  nessuna                  9.2%     6.2%     4.2%     2.9%     1.6%     0.8%
+  salto                   13.9%     9.0%     6.0%     4.1%     2.2%     1.0%
+  velocita_incoerente     99.1%    98.6%    98.3%    97.6%    96.5%    93.6%
+  giri_lenti              72.8%    68.8%    66.0%    63.2%    59.4%    55.2%
+  deviazione_90           12.4%     7.4%     4.6%     3.4%     1.6%     0.5%
+  normali lente            0.7%     0.2%     0.2%     0.2%     0.2%     0.0%   (n 565, intera sequenza, punti sospetti 6.3%)
+  normali movimento       11.1%     7.3%     5.0%     3.4%     1.7%     1.0%   (n 4435, intera sequenza, punti sospetti 10.7%)
+epsilon scelto sulla calibrazione (falsi allarmi <= 1%): 1e-09
+punto estremo da solo (F7b): sequenze con almeno un punto sotto la soglia estrema, per quantile
+  anomalia                0.001   0.0003   0.0001    1e-05   soglie -14.5 -24.4 -39.3 -128.0
+  nessuna                  1.4%     0.4%     0.2%     0.0%
+  salto                   90.9%    53.8%    21.3%     0.3%
+  velocita_incoerente     10.2%     1.5%     0.5%     0.1%
+  giri_lenti               0.9%     0.1%     0.0%     0.0%
+  deviazione_90           56.2%    12.5%     2.5%     0.8%
+  normali lente            1.2%     0.0%     0.0%     0.0%
+  normali movimento        2.4%     0.7%     0.2%     0.0%
+  calibrazione             1.8%     0.7%     0.2%     0.0%
+rilevamento completo: a contrario con epsilon 1e-09 oppure punto estremo, per quantile
+  anomalia                0.001   0.0003   0.0001    1e-05
+  nessuna                  2.1%     1.2%     1.0%     0.8%
+  salto                   91.1%    54.5%    22.2%     1.3%
+  velocita_incoerente     94.1%    93.7%    93.6%    93.6%
+  giri_lenti              55.8%    55.3%    55.3%    55.2%
+  deviazione_90           56.6%    12.9%     3.0%     1.3%
+  normali lente            1.2%     0.0%     0.0%     0.0%
+  normali movimento        3.3%     1.6%     1.1%     1.0%
+  calibrazione             2.3%     1.3%     0.9%     0.6%
+fuori rotta (orizzonte 30 min = 6 passi, 16 traiettorie, cancello SOG >= 2 nodi, soglia -120.06 = quantile 0.0005 di 297693 punti di calibrazione), da solo:
+  nessuna 0.6%  salto 0.6%  velocita_incoerente 0.2%  giri_lenti 39.9%  deviazione_90 53.5%   | normali lente 0.0%  movimento 0.6%  calibrazione 0.8%
+  punti valutati dal punto 16: nessuna 94%  salto 94%  velocita_incoerente 98%  giri_lenti 98%  deviazione_90 94%
+rilevamento completo di oggi: a contrario oppure punto estremo (non dopo un buco nel segnale) oppure fuori rotta, per quantile
+  anomalia                0.001   0.0003   0.0001    1e-05
+  nessuna                  2.0%     1.7%     1.6%     1.4%
+  salto                   90.5%    54.4%    22.5%     1.8%
+  velocita_incoerente     93.8%    93.7%    93.6%    93.6%
+  giri_lenti              67.3%    67.2%    67.2%    67.2%
+  deviazione_90           66.0%    57.3%    55.1%    54.3%
+  normali lente            0.9%     0.0%     0.0%     0.0%
+  normali movimento        2.7%     2.0%     1.8%     1.6%
+  calibrazione             2.4%     1.8%     1.5%     1.4%
+  estremi dopo un buco     1.2%     0.3%     0.0%     0.0%   (normali, non contati)
+
+[FATTO] 192.7 s — risultati in /private/tmp/claude-503/-Users-wax/4a258ffd-3c67-4e55-9686-05faaa86c1af/scratchpad/proposta_repo/risultati_v9c36_k16/300s/test_anomalie.json

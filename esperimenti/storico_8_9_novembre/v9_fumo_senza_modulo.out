@@ -1,0 +1,8 @@
+TensorFlow version: 2.21.0
+GPU available: []
+pesi caricati: differenza massima con la v5 0.0e+00 (deve essere 0)
+tabella vuota: v5 ELBO -17.9496 passi 0.6776 | v9 ELBO -17.9496 passi 0.6951 (devono coincidere a meno del rumore)
+delta TF contro numpy su 50000 punti: uguali nel 99.74%, punti con delta diverso da 0 98.0%, |delta| medio 4.49 gradi
+v5: errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 573 m (4914) regola 582 m (5342), meglio nel 53%; 12 passi modello 2084 m (12583) regola 2165 m (13682), meglio nel 52%
+v9 senza training (pesi v5): errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 535 m (3948) regola 582 m (5342), meglio nel 58%; 12 passi modello 1626 m (10572) regola 2165 m (13682), meglio nel 62%
+20 passi di training senza errori

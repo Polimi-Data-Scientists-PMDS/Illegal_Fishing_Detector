@@ -1,0 +1,43 @@
+TensorFlow version: 2.21.0
+GPU available: []
+[CADENZA 300 s] finestre 32, anomalia dal punto 16, orizzonte 30 min = 6 passi, 23 partenze, centro medoide, K 8
+[DATI] 5178 sequenze dalla cache sequenze_block_2024-03-20_to_2024-03-31_clean_300s_4c2be88c.npz
+[DATI] 6675 sequenze dalla cache sequenze_block_2024-05-01_to_2024-05-12_clean_300s_66bd12f6.npz
+[DATI] 7260 sequenze dalla cache sequenze_block_2024-07-10_to_2024-07-20_clean_300s_ccb2de68.npz
+[DATI] 5627 sequenze dalla cache sequenze_block_2024-09-20_to_2024-09-30_clean_300s_c1aad408.npz
+[DATI] 4463 sequenze dalla cache sequenze_block_2024-11-01_to_2024-11-10_clean_300s_b38e9115.npz
+[DATI] 4489 sequenze dalla cache sequenze_block_2025-01-13_to_2025-01-22_clean_300s_827afd26.npz
+[DATI] soglie 2000, prova 200, normali 300, calibrazione 200; 9 s
+Modello v5 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v5/weights/weights_best.weights.h5
+  300s_v5:best: rilevamento di oggi pronto (epsilon 0.0001) in 35 s
+  300s_v5:best: punteggi a orizzonte in 117 s; soglie {'0.01': -73.77730934143067, '0.003': -107.05198203277588, '0.001': -136.70937243652344, '0.0003': -161.32610137023926}
+
+==== 300s_v5:best (300 s, orizzonte 30 min): sequenze trovate dal punto 16
+                                salto velocita_i giri_lenti deviazione   falsi: nessuna  calibr.  movimento  lente
+  oggi                          81.0%      97.0%      22.5%      36.0%            3.5%     0.5%       4.4%   3.4%
+  orizzonte q=0.01              10.5%       7.5%      59.0%      66.5%           14.0%     8.5%      16.6%   0.0%
+  orizzonte q=0.003              3.0%       2.0%      41.0%      57.0%            4.0%     3.5%       9.2%   0.0%
+  orizzonte q=0.001              0.5%       0.0%      28.5%      46.5%            1.0%     0.5%       3.7%   0.0%
+  orizzonte q=0.0003             0.5%       0.0%      19.0%      36.0%            0.0%     0.5%       1.8%   0.0%
+  oggi + orizz. q=0.01          85.0%      97.0%      70.0%      69.0%           16.5%     9.0%      20.3%   3.4%
+  oggi + orizz. q=0.003         82.5%      97.0%      56.5%      62.0%            7.5%     4.0%      12.9%   3.4%
+  oggi + orizz. q=0.001         81.0%      97.0%      45.5%      53.5%            4.5%     1.0%       8.1%   3.4%
+  oggi + orizz. q=0.0003        81.0%      97.0%      39.0%      47.0%            3.5%     1.0%       6.3%   3.4%
+  (117 s)
+Modello v3 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v3/weights/weights_best.weights.h5
+  300s_v3:best: rilevamento di oggi pronto (epsilon 0.0001) in 45 s
+  300s_v3:best: punteggi a orizzonte in 183 s; soglie {'0.01': -79.71556503295898, '0.003': -122.72523365020751, '0.001': -169.4477300567627, '0.0003': -212.08235339813234}
+
+==== 300s_v3:best (300 s, orizzonte 30 min): sequenze trovate dal punto 16
+                                salto velocita_i giri_lenti deviazione   falsi: nessuna  calibr.  movimento  lente
+  oggi                          17.5%      99.5%      23.0%       3.0%            2.0%     1.0%       3.0%   6.9%
+  orizzonte q=0.01               7.0%       6.0%      20.0%      49.0%            7.0%     5.0%      13.3%   0.0%
+  orizzonte q=0.003              2.5%       0.5%       2.0%      15.5%            1.5%     0.5%       5.9%   0.0%
+  orizzonte q=0.001              0.0%       0.0%       0.0%       2.0%            0.0%     0.0%       1.8%   0.0%
+  orizzonte q=0.0003             0.0%       0.0%       0.0%       0.0%            0.0%     0.0%       1.1%   0.0%
+  oggi + orizz. q=0.01          24.0%      99.5%      38.5%      50.5%            8.5%     6.0%      15.1%   6.9%
+  oggi + orizz. q=0.003         20.0%      99.5%      24.0%      17.5%            3.5%     1.5%       8.5%   6.9%
+  oggi + orizz. q=0.001         17.5%      99.5%      23.0%       5.0%            2.0%     1.0%       4.4%   6.9%
+  oggi + orizz. q=0.0003        17.5%      99.5%      23.0%       3.0%            2.0%     1.0%       4.1%   6.9%
+  (183 s)
+fatto in 308.6 s -> punteggio_orizzonte_300s_30min_prova.json

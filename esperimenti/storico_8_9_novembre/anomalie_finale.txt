@@ -1,0 +1,83 @@
+TensorFlow version: 2.21.0
+GPU available: []
+[DATI] 29672 sequenze dalla cache sequenze_block_2024-03-20_to_2024-03-31_clean_300s_0f7c6b9a.npz
+[DATI] 39230 sequenze dalla cache sequenze_block_2024-05-01_to_2024-05-12_clean_300s_40e6a26a.npz
+[DATI] 43017 sequenze dalla cache sequenze_block_2024-07-10_to_2024-07-20_clean_300s_f0b605c7.npz
+[DATI] 33585 sequenze dalla cache sequenze_block_2024-09-20_to_2024-09-30_clean_300s_58b30aa1.npz
+[DATI] 26159 sequenze dalla cache sequenze_block_2024-11-01_to_2024-11-10_clean_300s_786f18e9.npz
+[DATI] 27615 sequenze dalla cache sequenze_block_2025-01-13_to_2025-01-22_clean_300s_9d29f494.npz
+[DATI] soglie da 20000 sequenze (['2024-03-20', '2024-05-01', '2024-07-10', '2024-09-20']); prova su 3000 sequenze piene in movimento e 5000 non ormeggiate (['2024-11-01', '2025-01-13'])
+[DATI] anomalie inserite in 29 s
+Modello v1 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s/weights/weights_epoch040.weights.h5
+
+==================== 300s:40: soglia globale 1.60, 1581 celle con soglia propria
+quota di punti sospetti dal punto 16 (normale atteso circa 10%):
+  nessuna 9.9%  salto 13.2%  velocita_incoerente 33.1%  giri_lenti 58.3%  deviazione_90 12.7%
+sequenze con un segmento anomalo dal punto 16 (per epsilon; 'nessuna' = falsi allarmi):
+  anomalia                  0.1   0.0091    0.001   0.0001    1e-06    1e-09
+  nessuna                  8.8%     5.5%     3.7%     2.5%     1.3%     0.5%
+  salto                   10.3%     6.5%     4.3%     2.9%     1.4%     0.6%
+  velocita_incoerente     37.3%    29.1%    24.0%    19.9%    14.4%     8.9%
+  giri_lenti              62.4%    58.1%    55.6%    52.3%    47.5%    41.9%
+  deviazione_90            9.9%     6.2%     4.1%     2.4%     1.1%     0.4%
+  normali lente            7.2%     4.8%     3.2%     2.6%     2.2%     1.4%   (n 586, intera sequenza, punti sospetti 10.0%)
+  normali movimento       11.1%     7.1%     4.9%     3.3%     1.8%     1.0%   (n 4414, intera sequenza, punti sospetti 11.4%)
+epsilon scelto sulla calibrazione (falsi allarmi <= 1%): 1e-06
+punto estremo da solo (F7b): sequenze con almeno un punto sotto la soglia estrema, per quantile
+  anomalia                0.001   0.0003   0.0001    1e-05   soglie -39.5 -77.9 -173.3 -1621.2
+  nessuna                  0.6%     0.1%     0.0%     0.0%
+  salto                    0.4%     0.1%     0.0%     0.0%
+  velocita_incoerente      5.0%     2.0%     0.4%     0.0%
+  giri_lenti               0.5%     0.1%     0.1%     0.0%
+  deviazione_90            3.3%     1.4%     0.2%     0.0%
+  normali lente            3.4%     1.2%     0.3%     0.0%
+  normali movimento        1.9%     0.5%     0.3%     0.0%
+  calibrazione             1.7%     0.3%     0.1%     0.0%
+rilevamento completo: a contrario con epsilon 1e-06 oppure punto estremo, per quantile
+  anomalia                0.001   0.0003   0.0001    1e-05
+  nessuna                  1.8%     1.4%     1.3%     1.3%
+  salto                    1.8%     1.6%     1.5%     1.4%
+  velocita_incoerente     18.1%    16.0%    14.8%    14.4%
+  giri_lenti              47.9%    47.6%    47.5%    47.5%
+  deviazione_90            4.3%     2.5%     1.3%     1.1%
+  normali lente            5.3%     3.4%     2.6%     2.2%
+  normali movimento        3.6%     2.3%     2.1%     1.9%
+  calibrazione             2.4%     1.1%     0.9%     0.8%
+Modello v2 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v2/weights/weights_best.weights.h5
+
+==================== 300s_v2:best: soglia globale 6.74, 1581 celle con soglia propria
+quota di punti sospetti dal punto 16 (normale atteso circa 10%):
+  nessuna 10.9%  salto 20.3%  velocita_incoerente 97.9%  giri_lenti 60.5%  deviazione_90 14.1%
+sequenze con un segmento anomalo dal punto 16 (per epsilon; 'nessuna' = falsi allarmi):
+  anomalia                  0.1   0.0091    0.001   0.0001    1e-06    1e-09
+  nessuna                 11.4%     7.5%     5.5%     3.6%     1.6%     0.7%
+  salto                   18.0%    11.0%     7.7%     5.1%     2.9%     1.1%
+  velocita_incoerente     99.9%    99.7%    99.6%    99.1%    98.3%    96.0%
+  giri_lenti              63.5%    60.5%    58.6%    56.7%    54.3%    50.6%
+  deviazione_90           12.8%     8.1%     5.5%     3.6%     1.8%     0.7%
+  normali lente            5.5%     3.8%     3.4%     2.6%     2.2%     1.9%   (n 586, intera sequenza, punti sospetti 6.2%)
+  normali movimento       13.8%     8.8%     5.9%     3.9%     2.1%     1.2%   (n 4414, intera sequenza, punti sospetti 11.6%)
+epsilon scelto sulla calibrazione (falsi allarmi <= 1%): 1e-09
+punto estremo da solo (F7b): sequenze con almeno un punto sotto la soglia estrema, per quantile
+  anomalia                0.001   0.0003   0.0001    1e-05   soglie -24.9 -60.5 -131.2 -732.8
+  nessuna                  0.6%     0.1%     0.0%     0.0%
+  salto                   73.1%    19.5%     2.1%     0.1%
+  velocita_incoerente     92.7%    80.3%    55.8%     2.1%
+  giri_lenti               1.4%     0.1%     0.0%     0.0%
+  deviazione_90            0.4%     0.1%     0.1%     0.0%
+  normali lente            1.9%     0.5%     0.3%     0.0%
+  normali movimento        1.4%     0.6%     0.3%     0.0%
+  calibrazione             0.8%     0.3%     0.1%     0.0%
+rilevamento completo: a contrario con epsilon 1e-09 oppure punto estremo, per quantile
+  anomalia                0.001   0.0003   0.0001    1e-05
+  nessuna                  1.2%     0.8%     0.7%     0.7%
+  salto                   73.8%    20.6%     3.2%     1.2%
+  velocita_incoerente     97.9%    97.2%    96.5%    96.0%
+  giri_lenti              51.7%    50.6%    50.6%    50.6%
+  deviazione_90            1.1%     0.8%     0.8%     0.7%
+  normali lente            3.8%     2.4%     2.2%     1.9%
+  normali movimento        2.4%     1.7%     1.4%     1.2%
+  calibrazione             1.3%     0.8%     0.7%     0.6%
+
+[FATTO] 115.3 s — risultati in /Users/wax/codici/Illegal_Fishing_Detector/valutazione/risultati/300s/test_anomalie.json
+ANOMALIE FINITE exit 0

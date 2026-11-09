@@ -1,0 +1,5 @@
+TensorFlow version: 2.21.0
+GPU available: []
+300s_v5  3 passi: vera dentro il raggio del 50% nel 4% dei casi, del 90% nel 47% | raggi mediani 16 / 190 m, errore del centro 201 m
+300s_v5  6 passi: vera dentro il raggio del 50% nel 6% dei casi, del 90% nel 55% | raggi mediani 86 / 989 m, errore del centro 667 m
+300s_v5 12 passi: vera dentro il raggio del 50% nel 8% dei casi, del 90% nel 61% | raggi mediani 457 / 3704 m, errore del centro 2367 m

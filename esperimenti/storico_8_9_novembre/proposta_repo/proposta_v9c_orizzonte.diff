@@ -1,0 +1,795 @@
+--- a/training/solo_training_locale/train_in_locale.py
++++ b/training/solo_training_locale/train_in_locale.py
+@@ -666,7 +666,62 @@
+     def condition(self, *tensor_list, prior_mu, **kwargs):
+         mu, sigma = super().condition(*tensor_list, **kwargs)
+         return mu + prior_mu, sigma
++
++# === [notebook: tabella corrente (v9)] ===
++def leggi_tabella_corrente(percorso):
++    """Tabella "corrente" salvata col modello v9 (tabella_corrente.npz). Per ogni livello di
++    caselle (0,02 / 0,05 / 0,1 gradi): chiavi casella-settore ordinate, giro medio dello
++    spostamento e giro medio della COG (radianti, gia' attenuati con n / (n + 10)). Le chiavi:
++    ((floor(lat / passo) + 100000) * 1000000 + floor(lon / passo) + 100000) * settori + settore,
++    settore = floor(COG / (360 / settori)). Esempio: nave diretta a 40 gradi in una casella dove
++    le navi dirette fra 33,75 e 45 gradi girano in media di -8 gradi per passo."""
++    z = np.load(percorso)
++    passi = z["passi"].tolist()
++    return {"S": int(z["S"]), "parametri": json.loads(str(z["parametri"])),
++            "livelli": [(float(p), z[f"chiavi_{i}"], z[f"delta_{i}"], z[f"delta_cog_{i}"])
++                        for i, p in enumerate(passi)]}
++
++
++def salva_tabella_corrente(tab, percorso):
++    """Scrive la tabella nel formato di leggi_tabella_corrente (npz, accanto ai pesi del modello)."""
++    arr = {"S": np.array(tab["S"]), "passi": np.array([lv[0] for lv in tab["livelli"]]),
++           "parametri": np.array(json.dumps(tab["parametri"]))}
++    for i, (_, k, d, dc) in enumerate(tab["livelli"]):
++        arr[f"chiavi_{i}"], arr[f"delta_{i}"], arr[f"delta_cog_{i}"] = k, d, dc
++    np.savez(percorso, **arr)
+ 
++
++class _TabellaCorrente:
++    """Costanti TF della tabella (contenitore semplice: Keras non lo traccia)."""
++
++    def __init__(self, tab):
++        self.S = int(tab["S"])
++        self.livelli = [(float(p), tf.constant(k, tf.int64), tf.constant(d, tf.float32), tf.constant(dc, tf.float32))
++                        for p, k, d, dc in tab["livelli"]]
++        self.sog_giro = tuple(float(v) for v in tab["parametri"].get("sog_giro", (1.0, 2.0)))
++
++    def giri(self, lat, lon, cog):
++        """(giro dello spostamento, giro della COG) della casella piu' fine trovata, 0 se nessuna."""
++        S = self.S
++        due_pi = 2.0 * math.pi
++        sett = tf.math.floormod(tf.cast(tf.floor(tf.math.floormod(cog, due_pi) / (due_pi / S)), tf.int64), S)
++        d = tf.zeros_like(lat)
++        dc = tf.zeros_like(lat)
++        fatto = tf.zeros_like(lat, dtype=tf.bool)
++        for passo, chiavi, delta, delta_cog in self.livelli:
++            if chiavi.shape[0] == 0:
++                continue
++            iy = tf.cast(tf.floor(lat / passo), tf.int64) + 100000
++            ix = tf.cast(tf.floor(lon / passo), tf.int64) + 100000
++            k = (iy * 1000000 + ix) * S + sett
++            j = tf.minimum(tf.searchsorted(chiavi, k, out_type=tf.int64), chiavi.shape[0] - 1)
++            trov = tf.logical_and(tf.equal(tf.gather(chiavi, j), k), tf.logical_not(fatto))
++            d = tf.where(trov, tf.gather(delta, j), d)
++            dc = tf.where(trov, tf.gather(delta_cog, j), dc)
++            fatto = tf.logical_or(fatto, trov)
++        return d, dc
++
++
+ # === [notebook: VRNNCell] ===
+ class VRNNCell(tf.keras.layers.Layer):
+     def __init__(self, data_size, latent_size, rnn_hidden_size=None,
+@@ -674,7 +729,8 @@
+                  encoded_latent_size=None, sigma_min=1e-4, raw_sigma_bias=0.25,
+                  generative_distribution="normal", generative_bias_init=0.0,
+                  random_seed=None, generative_sigma_min=None, base_generativa=None,
+-                 base_stats=None, feature_order=None, name="vrnn_cell", **kwargs):
++                 base_stats=None, feature_order=None, tabella_corrente=None, fiducia_corrente=False,
++                 fiducia_previsione=None, name="vrnn_cell", **kwargs):
+         super().__init__(name=name, **kwargs)
+         self.data_size = data_size
+         # v4/v5: media di base del generativo (media_base, generativa). None: come v1-v3
+@@ -689,6 +745,27 @@
+             self.base_indici = {f: fo.index(f) for f in fo}
+             self.base_media = tf.constant([base_stats[f]["mean"] for f in fo], tf.float32)
+             self.base_std = tf.constant([max(base_stats[f]["std"], 1e-8) for f in fo], tf.float32)
++        # v9: la base gira come le navi passate nella stessa casella con la stessa direzione
++        # (tabella "corrente", leggi_tabella_corrente). v9c: la rete decide punto per punto quanto
++        # fidarsi della tabella (fiducia_corrente); in previsione la fiducia e' fissa
++        # (fiducia_previsione, 1 = segue la tabella per intero). Vedi media_base_corrente e generativa.
++        self.fiducia_previsione = None if fiducia_previsione is None else float(fiducia_previsione)
++        object.__setattr__(self, "_corrente", None)      # costanti: Keras non le deve tracciare
++        if tabella_corrente is not None:
++            if base_generativa is None or not {"Latitude", "Longitude"} <= set(self.base_indici):
++                raise ValueError("la base corrente serve con base_generativa e con Latitude e Longitude")
++            object.__setattr__(self, "_corrente", _TabellaCorrente(tabella_corrente))
++        self.usa_fiducia = bool(fiducia_corrente)
++        if self.usa_fiducia:
++            if tabella_corrente is None:
++                raise ValueError("fiducia_corrente senza tabella_corrente")
++            M = np.zeros((2, self.data_size), np.float32)
++            for f in ("Latitude", "Longitude", "dN", "dE"):     # primo numero: posizione e spostamento
++                M[0, self.base_indici[f]] = 1.0
++            for f in ("COG_sin", "COG_cos"):                      # secondo: la COG
++                M[1, self.base_indici[f]] = 1.0
++            object.__setattr__(self, "_fid_M", tf.constant(M))
++            object.__setattr__(self, "_fid_resto", tf.constant((1.0 - M.sum(0))[None, :]))
+         self.latent_size = latent_size
+         self.rnn_hidden_size = rnn_hidden_size or latent_size
+         self.fcnet_hidden_sizes = fcnet_hidden_sizes or [latent_size]
+@@ -710,6 +787,10 @@
+             self.generative = ConditionalNormalDistribution(self.data_size, self.fcnet_hidden_sizes, gen_sigma_min, raw_sigma_bias, name="generative")
+ 
+         self.rnn_cell = tf.keras.layers.LSTMCell(self.rnn_hidden_size)
++        if self.usa_fiducia:
++            # a zero: fiducia 1 dappertutto, cioe' la v9 senza fiducia
++            self.fiducia = tf.keras.layers.Dense(2, kernel_initializer="zeros", bias_initializer="zeros",
++                                                 name="fiducia_corrente")
+ 
+     def get_initial_state(self, batch_size, dtype=tf.float32):
+         h0 = tf.zeros([batch_size, self.rnn_hidden_size], dtype=dtype)
+@@ -740,23 +821,74 @@
+             colonne[i["Longitude"]] = raw[:, i["Longitude"]] + de / (m_grado * tf.cos(lat * (math.pi / 180.0)))
+         return (tf.stack(colonne, axis=-1) - self.base_media) / self.base_std
+ 
+-    def generativa(self, latent_encoded, rnn_out, x_prev, x_t=None):
++    def media_base_corrente(self, x_prev, dt=None):
++        """v9: come media_base, ma la nave segue la "corrente" delle rotte: lo spostamento va lungo
++        COG + giro medio dello spostamento della tabella e la COG nuova e' COG + giro medio della
++        COG. I giri valgono solo per le navi in movimento: peso 0 sotto sog_giro[0] nodi, 1 sopra
++        sog_giro[1], in mezzo lineare (sotto 0,5 nodi la COG AIS e' spesso il valore vecchio
++        ripetuto). Con giri zero e' esattamente media_base. Esempio: nave a 10 nodi diretta a 40
++        gradi, giro medio della casella -8 gradi: il punto nuovo va 1543 m lungo 32 gradi."""
++        i = self.base_indici
++        raw = x_prev * self.base_std + self.base_media
++        tempo = raw[:, i["delta_t"]] if dt is None else dt
++        d = tf.maximum(raw[:, i["SOG"]], 0.0) * NODO_MS * tf.maximum(tempo, 0.0)
++        s, c = raw[:, i["COG_sin"]], raw[:, i["COG_cos"]]
++        lat, lon = raw[:, i["Latitude"]], raw[:, i["Longitude"]]
++        cog = tf.atan2(s, c)
++        d_sp, d_cog = self._corrente.giri(lat, lon, cog)
++        a, b = self._corrente.sog_giro
++        w = tf.clip_by_value((raw[:, i["SOG"]] - a) / (b - a), 0.0, 1.0)
++        rotta = cog + w * d_sp
++        cog_nuova = cog + w * d_cog
++        # come media_base (dn = d * COG_cos): la lunghezza del vettore COG resta, quindi in
++        # previsione una COG incerta (vettore corto) accorcia il passo
++        modulo = tf.sqrt(s * s + c * c)
++        dn, de = d * modulo * tf.cos(rotta), d * modulo * tf.sin(rotta)
++        colonne = tf.unstack(raw, num=self.data_size, axis=-1)
++        colonne[i["dN"]], colonne[i["dE"]] = dn, de
++        colonne[i["COG_sin"]], colonne[i["COG_cos"]] = modulo * tf.sin(cog_nuova), modulo * tf.cos(cog_nuova)
++        m_grado = math.pi / 180.0 * EARTH_RADIUS_M
++        colonne[i["Latitude"]] = lat + dn / m_grado
++        colonne[i["Longitude"]] = lon + de / (m_grado * tf.cos(lat * (math.pi / 180.0)))
++        return (tf.stack(colonne, axis=-1) - self.base_media) / self.base_std
++
++    def _base(self, x_prev, dt, a):
++        """Base del generativo: media_base (v4/v5), media_base_corrente (v9) o, nella v9c,
++        base v5 + a * (base corrente - base v5) con a (B, 2): un numero per posizione e
++        spostamento, uno per la COG (0 = va dritta, 1 = segue la tabella)."""
++        if self._corrente is None:
++            return self.media_base(x_prev, dt)
++        b1 = self.media_base_corrente(x_prev, dt)
++        if a is None:
++            return b1
++        b0 = self.media_base(x_prev, dt)
++        return b0 + (tf.matmul(a, self._fid_M) + self._fid_resto) * (b1 - b0)
++
++    def generativa(self, latent_encoded, rnn_out, x_prev, x_t=None, fiducia=None):
+         """Distribuzione del punto nuovo con la base del modello (nessuna per v1-v3).
+         v5 ("dritta_tempo"): la base usa il tempo vero del punto nuovo, che e' noto quando il
+         punto arriva (colonna delta_t di x_t; delle altre colonne di x_t non si usa niente). Il
+         delta_t stesso resta previsto senza saperlo. In previsione (x_t None) si usa il delta_t
+         previsto dal modello. Esempio: punto prima a 10 nodi verso est, ping nuovo dopo 360 s
+-        invece di 300: la base mette il punto 1852 m piu' a est invece di 1543."""
++        invece di 300: la base mette il punto 1852 m piu' a est invece di 1543.
++        v9c: fiducia None = quella appresa dalla rete (punteggi, training); un numero = fissa,
++        per le previsioni (chi prevede passa self.fiducia_previsione)."""
++        a = None
++        if self.usa_fiducia:
++            if fiducia is None:
++                a = 1.0 + self.fiducia(tf.concat([latent_encoded, rnn_out], axis=-1))
++            else:
++                a = tf.zeros_like(rnn_out[:, :2]) + float(fiducia)
+         if self.tipo_base != "dritta_tempo":
+-            return self.generative(latent_encoded, rnn_out, base=self.media_base(x_prev))
++            return self.generative(latent_encoded, rnn_out, base=self._base(x_prev, None, a))
+         j = self.base_indici["delta_t"]
+         if x_t is None:
+-            prima = self.generative(latent_encoded, rnn_out, base=self.media_base(x_prev))
++            prima = self.generative(latent_encoded, rnn_out, base=self._base(x_prev, None, a))
+             norm = prima.mean()[:, j]
+         else:
+             norm = x_t[:, j]
+         dt = norm * self.base_std[j] + self.base_media[j]
+-        return self.generative(latent_encoded, rnn_out, base=self.media_base(x_prev, dt))
++        return self.generative(latent_encoded, rnn_out, base=self._base(x_prev, dt, a))
+ 
+     def call(self, inputs, state, training=False, return_value=None):
+         x_prev, x_target, mask = inputs
+@@ -811,7 +943,7 @@
+         latent_dist_prior    = self.prior(rnn_out)
+         latent_state_prior   = latent_dist_prior.sample(seed=self.random_seed)
+         latent_prior_encoded = self.latent_feat_extractor(latent_state_prior)
+-        generative_dist = self.generativa(latent_prior_encoded, rnn_out, x_prev)
++        generative_dist = self.generativa(latent_prior_encoded, rnn_out, x_prev, fiducia=self.fiducia_previsione)
+         sample = generative_dist.sample(seed=self.random_seed)
+         aux    = generative_dist.mean()
+         return sample, aux, ([new_h, new_c], latent_prior_encoded)
+@@ -1013,9 +1145,15 @@
+     return dict(CONFIG_V1)
+ 
+ 
+-def build_model_from_config(conf, weights_path=None, random_seed=None):
++def build_model_from_config(conf, weights_path=None, random_seed=None, tabella_corrente=None):
+     """Costruisce il VRNN dalla configurazione, crea le variabili con un forward pass
+-    finto (model.build non basta con il tf.while_loop) e carica i pesi se dati."""
++    finto (model.build non basta con il tf.while_loop) e carica i pesi se dati.
++    v9/v9c (conf["base_corrente"]): serve la tabella salvata col modello
++    (leggi_tabella_corrente(cartella / conf["base_corrente"]["file"]); carica_modello lo fa da sola)."""
++    corrente = conf.get("base_corrente")
++    if corrente and tabella_corrente is None:
++        raise ValueError(f"modello con base corrente: passa tabella_corrente (file {corrente['file']} "
++                         "nella cartella del checkpoint)")
+     cell = VRNNCell(
+         data_size=conf["data_dim"], latent_size=conf["latent_size"],
+         generative_distribution=conf["generative_class"],
+@@ -1029,6 +1167,9 @@
+         base_generativa=conf.get("base_generativa"),      # v1-v3: assente -> None
+         base_stats=conf.get("base_stats"),
+         feature_order=conf.get("feature_order"),
++        tabella_corrente=tabella_corrente if corrente else None,
++        fiducia_corrente=bool(corrente and corrente.get("fiducia")),
++        fiducia_previsione=corrente.get("fiducia_previsione") if corrente else None,
+     )
+     model = VRNN(cell)
+     model(np.zeros((1, conf["seq_len"], conf["data_dim"]), dtype=np.float32), training=False)
+--- a/training/solo_training_locale/inferenza_locale.py
++++ b/training/solo_training_locale/inferenza_locale.py
+@@ -30,7 +30,7 @@
+ from train_in_locale import (  # noqa: E402
+     EARTH_RADIUS_M, FEATURE_ORDER, FEATURES_FROM_PREVIOUS, MAX_DELTA_T_SECONDS, MOORED_RADIUS_M,
+     MOORED_SOG_MAX, V_MAX_IMPLICITA_NODI, build_features_for_chunk, build_model_from_config, is_moored,
+-    load_model_config,
++    leggi_tabella_corrente, load_model_config,
+     maschera_punti_impossibili, normalize_sequences, tf, tfd, window_to_raw_sequence,
+ )
+ 
+@@ -57,6 +57,18 @@
+                              # posizioni che ballano di qualche decina di metri e punteggi bassi: senza questo
+                              # dava allarmi sul 7% delle sequenze lente normali, con questo sul 2,7% (v5), senza
+                              # perdere anomalie inserite (prova falsi_lente nel RESOCONTO). None: spento
++ORIZZONTE_MINUTI = 30        # punteggio "a orizzonte": dove doveva essere la nave secondo il modello 30 minuti
++                             # fa? Trova giri lenti e virate che passo per passo sembrano normali. None: spento
++ORIZZONTE_TRAIETTORIE = 16   # traiettorie estratte dal modello per ogni punto di partenza. Con 8 lo stesso punto
++                             # poteva dare allarme o no a seconda dell'estrazione (correlazione dei ranghi fra due
++                             # ripetizioni 0,78 sui giri lenti, con 16 0,85); stesso livello, il doppio del tempo
++SOG_CANCELLO_ORIZZONTE = 2.0 # nodi: il punteggio a orizzonte conta solo se 30 minuti fa la nave andava almeno a
++                             # questa velocita' (quasi tutti i suoi falsi allarmi erano navi lente o ferme)
++QUANTILE_ORIZZONTE = 5e-4    # punto "fuori rotta" se il punteggio a orizzonte sta sotto lo 0,05% dei punteggi
++                             # normali che passano il cancello (fissato sui semi 0-1, confermato sui semi 2-3)
++BUCO_SEGNALE_S = 900         # secondi: un punto estremo che arriva dopo un buco di piu' di 15 minuti diventa
++                             # "buco nel segnale" e non anomalia di movimento (la nave ha fatto strada senza
++                             # ping, il punteggio e' basso anche se e' tutto normale). None: contati come anomalie
+ 
+ 
+ # === [notebook: caricamento del modello] ===
+@@ -78,7 +90,10 @@
+             wp = os.path.join(wdir, f"weights_epoch{last:03d}.weights.h5")
+     else:
+         wp = os.path.join(wdir, f"weights_epoch{int(weights):03d}.weights.h5")
+-    model = build_model_from_config(conf)
++    tab = None
++    if conf.get("base_corrente"):                      # v9/v9c: la tabella salvata col modello
++        tab = leggi_tabella_corrente(os.path.join(checkpoint_dir, conf["base_corrente"]["file"]))
++    model = build_model_from_config(conf, tabella_corrente=tab)
+     carica_pesi(model, wp)
+     print(f"Modello {conf.get('model_tag', '?')} caricato da {wp}")
+     return model, conf, stats
+@@ -306,7 +321,7 @@
+             xpe = cell.data_feat_extractor(x_prev)
+             rnn_out, (h, c) = cell.rnn_cell(tf.concat([xpe, lat_enc], -1), states=[h, c])
+             lp = cell.latent_feat_extractor(cell.prior(rnn_out).sample())
+-            x_prev = cell.generativa(lp, rnn_out, x_prev).mean()
++            x_prev = cell.generativa(lp, rnn_out, x_prev, fiducia=cell.fiducia_previsione).mean()   # v9c: fiducia fissa
+             lat_enc = lp
+             out.append(x_prev)
+         o = tf.stack(out, 1)
+@@ -372,8 +387,149 @@
+     dist = np.hypot(la[:, None] - la[None], (lo[:, None] - lo[None]) * coslat)   # (K, K, B, n), in gradi
+     j = dist.sum(1).argmin(0)                                # (B, n)
+     return np.take_along_axis(la, j[None], 0)[0], np.take_along_axis(lo, j[None], 0)[0], j
++
++
++# === [notebook: punteggio a orizzonte] ===
++FEATURE_ORIZZONTE = ("Latitude", "Longitude", "dN", "dE")   # servono al punteggio a orizzonte (la v1 non ha dN, dE)
++
++
++def passi_orizzonte(conf, minuti=None):
++    """Passi del modello in `minuti` (default ORIZZONTE_MINUTI): 6 a 300 s per 30 minuti."""
++    minuti = ORIZZONTE_MINUTI if minuti is None else minuti
++    return max(1, int(round(minuti * 60 / conf.get("cadence_sec", 300))))
++
++
++def _dist_m(la1, lo1, la2, lo2):
++    """Distanza in metri fra punti vicini (piano locale)."""
++    k = np.cos(np.radians(0.5 * (la1 + la2)))
++    return np.hypot(np.radians(la1 - la2) * EARTH_RADIUS_M, np.radians(lo1 - lo2) * EARTH_RADIUS_M * k)
++
++
++def crea_rollout_orizzonte(model, traiettorie, passi):
++    """Funzione TF f(x, origini): x (B, T, D) normalizzate, origini (B, O) interi -> (K, B, O, H, D)
++    passi previsti (normalizzati), K = traiettorie, H = passi. Da ogni origine: legge la storia fino
++    all'origine con la memoria del modello (latente dal posterior, come proietta), poi genera H passi
++    dal prior rimettendo in ingresso la propria previsione. Con la base "dritta_tempo" (v5, v9c) i
++    tempi dei ping intermedi sono quelli veri: quando arriva il punto da giudicare si sanno gia'.
++    v9c: la fiducia nella tabella e' quella di previsione. La lettura della storia si fa una volta
++    sola per tutte le origini della stessa finestra."""
++    cell = model.cell
++    K, H = int(traiettorie), int(passi)
++    tempi_veri = getattr(cell, "tipo_base", None) == "dritta_tempo"
++    fid = getattr(cell, "fiducia_previsione", None)
++    m_dt = tf.one_hot(cell.base_indici["delta_t"], cell.data_size, dtype=tf.float32) if tempi_veri else None
++
++    @tf.function(reduce_retracing=True)
++    def f(x, origini):
++        x = tf.convert_to_tensor(x, tf.float32)
++        origini = tf.convert_to_tensor(origini, tf.int32)
++        B = tf.shape(x)[0]
++        T, D = x.shape[1], x.shape[2]
++        O = tf.shape(origini)[1]                              # 1 sulle tracce, 23 per la soglia
++        xr = tf.tile(x, [K, 1, 1])
++        orr = tf.tile(origini, [K, 1])                        # (K*B, O), righe come xr
++        (h, c), lat = cell.get_initial_state(B * K)
++        hs, cs, ls = [h], [c], [lat]                          # indice t: memoria dopo aver letto il punto t
++        for t in range(1, T):
++            xpe = cell.data_feat_extractor(xr[:, t - 1])
++            xte = cell.data_feat_extractor(xr[:, t])
++            rnn_out, (h, c) = cell.rnn_cell(tf.concat([xpe, lat], -1), states=[h, c])
++            prior = cell.prior(rnn_out)
++            post = cell.approx_posterior(rnn_out, xte, prior_mu=prior.loc)
++            lat = cell.latent_feat_extractor(post.sample())
++            hs.append(h)
++            cs.append(c)
++            ls.append(lat)
++        scegli = lambda l: tf.reshape(tf.gather(tf.stack(l, 1), orr, batch_dims=1), [-1, l[0].shape[-1]])
++        h, c, lat = scegli(hs), scegli(cs), scegli(ls)        # (K*B*O, .)
++        punto = lambda idx: tf.reshape(tf.gather(xr, idx, batch_dims=1), [-1, D])
++        x_prev = punto(orr)
++        out = []
++        for s in range(H):
++            x_t = punto(tf.minimum(orr + 1 + s, T - 1)) if tempi_veri else None
++            xpe = cell.data_feat_extractor(x_prev)
++            rnn_out, (h, c) = cell.rnn_cell(tf.concat([xpe, lat], -1), states=[h, c])
++            lp = cell.latent_feat_extractor(cell.prior(rnn_out).sample())
++            x_prev = cell.generativa(lp, rnn_out, x_prev, x_t, fiducia=fid).mean()
++            if tempi_veri:
++                x_prev = x_prev * (1.0 - m_dt) + x_t * m_dt     # il tempo del ping e' quello vero
++            lat = lp
++            out.append(x_prev)
++        return tf.reshape(tf.stack(out, 1), [K, B, O, H, D])
++    return f
++
++
++_ROLLOUT_ORIZZONTE = {}
++
++
++def punteggi_orizzonte(model, conf, stats, x, mask, origini, traiettorie=ORIZZONTE_TRAIETTORIE, minuti=None,
++                       lotto=256):
++    """Punteggio a orizzonte: per ogni finestra e origine t0 (origini (N, O) interi), dove doveva essere la
++    nave secondo il modello H passi dopo (H = passi_orizzonte), confrontato con dove e' davvero.
++    Il modello estrae K traiettorie da t0; il centro e' quella in mezzo alle altre (medoide delle K
++    posizioni a t0 + H) e la larghezza del ventaglio e' la mediana delle distanze dal centro.
++    Punteggio = - distanza(vera, centro) / (larghezza + 50 m): piu' basso = piu' strano. NaN se t0 + H
++    non e' un punto vero della finestra. Esempio: nave a 10 nodi che a t0 comincia a girare in tondo;
++    dopo 30 minuti il modello la aspetta 9,3 km avanti, con un ventaglio largo 300 m, e lei e' entro
++    1 km da t0: distanza dal centro oltre 8 km, punteggio sotto -23. Passo per passo invece ogni
++    punto del giro sembra normale."""
++    fo = list(conf["feature_order"])
++    servono = FEATURE_ORIZZONTE
++    if any(k not in fo for k in servono):
++        raise ValueError(f"il punteggio a orizzonte richiede le feature {servono}")
++    H = passi_orizzonte(conf, minuti)
++    chiave = (id(model), int(traiettorie), H)
++    if chiave not in _ROLLOUT_ORIZZONTE:
++        _ROLLOUT_ORIZZONTE[chiave] = crea_rollout_orizzonte(model, traiettorie, H)
++    f = _ROLLOUT_ORIZZONTE[chiave]
++    x = np.asarray(x, dtype=np.float32)
++    mask = np.asarray(mask)
++    origini = np.asarray(origini, dtype=np.int64)
++    N, T = mask.shape
++    iLa, iLo, iN, iE = (fo.index(k) for k in servono)
++    out = np.full(origini.shape, np.nan)
++    for s in range(0, N, lotto):
++        o = origini[s:s + lotto]
++        b = np.arange(len(o))[:, None]
++        oc, ac = np.clip(o, 0, T - 1), np.clip(o + H, 0, T - 1)
++        p = denormalizza(np.asarray(f(x[s:s + lotto], oc.astype(np.int32))), stats, fo)   # (K, b, O, H, D)
++        r = denormalizza(x[s:s + lotto], stats, fo)
++        la0, lo0 = r[b, oc, iLa], r[b, oc, iLo]                                            # (b, O)
++        la_p = la0[None] + np.degrees(p[..., iN].sum(-1) / EARTH_RADIUS_M)                 # (K, b, O)
++        lo_p = lo0[None] + np.degrees(p[..., iE].sum(-1) / (EARTH_RADIUS_M * np.cos(np.radians(la0[None]))))
++        j = _dist_m(la_p[:, None], lo_p[:, None], la_p[None], lo_p[None]).sum(1).argmin(0)   # medoide (b, O)
++        la_c = np.take_along_axis(la_p, j[None], 0)[0]
++        lo_c = np.take_along_axis(lo_p, j[None], 0)[0]
++        larghezza = np.median(_dist_m(la_p, lo_p, la_c[None], lo_c[None]), 0)
++        d = _dist_m(r[b, ac, iLa], r[b, ac, iLo], la_c, lo_c)
++        m = mask[s:s + lotto]
++        valido = (o >= 0) & (o + H < T) & (m[b, oc] > 0) & (m[b, ac] > 0)
++        out[s:s + lotto] = np.where(valido, -d / (larghezza + 50.0), np.nan)
++    return out
+ 
+ 
++def soglia_orizzonte(model, conf, stats, x, mask, traiettorie=ORIZZONTE_TRAIETTORIE, minuti=None,
++                     sog_cancello=SOG_CANCELLO_ORIZZONTE, quantile=QUANTILE_ORIZZONTE,
++                     origine_min=PASSI_RISCALDAMENTO):
++    """Soglia del punteggio a orizzonte da finestre NORMALI (x normalizzate, mask): tutte le origini da
++    origine_min in poi, solo quelle con SOG >= sog_cancello all'origine (il cancello: le navi lente
++    girano e si fermano spesso e davano quasi tutti i falsi allarmi), quantile dei punteggi. Il dict
++    va in soglie["orizzonte"] (soglie_da_validazione) ed e' salvabile in JSON."""
++    fo = list(conf["feature_order"])
++    H = passi_orizzonte(conf, minuti)
++    T = x.shape[1]
++    origini = np.arange(origine_min, T - H)
++    P = punteggi_orizzonte(model, conf, stats, x, mask, np.broadcast_to(origini, (len(x), len(origini))),
++                           traiettorie, minuti)
++    sog0 = denormalizza(x, stats, fo)[:, origini, fo.index("SOG")]
++    ok = np.isfinite(P) & (sog0 >= sog_cancello)
++    if not ok.any():
++        raise ValueError(f"nessun punto di validazione con SOG >= {sog_cancello} nodi all'origine")
++    return {"minuti": ORIZZONTE_MINUTI if minuti is None else minuti, "passi": int(H),
++            "traiettorie": int(traiettorie), "sog_cancello": float(sog_cancello), "quantile": float(quantile),
++            "origine_min": int(origine_min), "soglia": float(np.quantile(P[ok], quantile)), "n_punti": int(ok.sum())}
++
++
+ # === [notebook: soglie per cella e a contrario] ===
+ def calcola_soglie(punteggi, lat, lon, cella_deg=CELLA_GRADI, quantile=QUANTILE_SOSPETTO,
+                    min_punti=MIN_PUNTI_CELLA, quantile_estremo=QUANTILE_ESTREMO):
+@@ -409,7 +565,7 @@
+ 
+ 
+ def soglie_da_validazione(model, conf, stats, npz_path, max_seq=None, campioni=16, seed=0,
+-                          scorrevole=FINESTRE_SCORREVOLI):
++                          scorrevole=FINESTRE_SCORREVOLI, orizzonte=None):
+     """Soglie per cella dai punteggi delle sequenze di validazione salvate dal training
+     (sequences_validation.npz: navi mai viste in training, normalizzate, senza le
+     finestre ormeggiate). max_seq: al massimo tante sequenze, a caso (None: tutte).
+@@ -419,7 +575,11 @@
+     finestre piene: un punto per finestra, troppo pochi per le celle (sui giri in tondo di
+     valutazione/confronto_finestre.py il 75% dei punti finiva sulla soglia globale e se ne
+     trovava un terzo invece di due terzi).
+-    Altrimenti (finestre consecutive) tutti i passi validi dopo il riscaldamento."""
++    Altrimenti (finestre consecutive) tutti i passi validi dopo il riscaldamento.
++    orizzonte (default: si' se ORIZZONTE_MINUTI non e' None, con la finestra scorrevole, l'unico modo
++    in cui rileva_anomalie_traccia lo usa, e se il modello ha le FEATURE_ORIZZONTE, che la v1 non ha):
++    anche la soglia del punteggio a orizzonte (soglia_orizzonte, sulle stesse sequenze), in
++    soglie["orizzonte"]."""
+     d = np.load(npz_path)
+     x, m = d["x"], d["mask"].astype(np.float32)
+     if max_seq and len(x) > max_seq:
+@@ -435,6 +595,10 @@
+                           raw[:, 1:, fo.index("Longitude")][v])
+     soglie["scorrevole"] = bool(scorrevole)     # metodo con cui sono fatte: deve essere quello dell'inferenza
+     soglie["storia_min"] = int(storia_min)      # punti di storia minimi dei punti usati
++    if orizzonte is None:
++        orizzonte = ORIZZONTE_MINUTI is not None and bool(scorrevole) and all(k in fo for k in FEATURE_ORIZZONTE)
++    if orizzonte:
++        soglie["orizzonte"] = soglia_orizzonte(model, conf, stats, x, m)
+     return soglie
+ 
+ 
+@@ -537,8 +701,13 @@
+     esito_finestra ("ok", "ormeggiata"), storia (punti prima di lui nella sua finestra),
+     punteggio (ELBO del passo), soglia della cella, sospetto (punteggio < soglia), estremo
+     (punteggio < soglia estrema: anomalo anche da solo), fermo (lui e il punto prima sotto
+-    SOG_FERMO_CONTRARIO nodi: un suo sospetto non conta per l'a contrario), salto_impossibile e
+-    anomalia (segmento significativo a contrario, punto estremo o salto impossibile).
++    SOG_FERMO_CONTRARIO nodi: un suo sospetto non conta per l'a contrario), punteggio_orizzonte e
++    fuori_rotta (solo con soglie["orizzonte"] e finestre scorrevoli: il punto e' lontano da dove il
++    modello aspettava la nave ORIZZONTE_MINUTI prima, che allora andava ad almeno
++    SOG_CANCELLO_ORIZZONTE nodi; punteggi_orizzonte), buco_segnale (punto estremo dopo un buco di piu'
++    di BUCO_SEGNALE_S secondi: segnalato a parte, non e' un'anomalia di movimento), salto_impossibile e
++    anomalia (segmento significativo a contrario, punto estremo che non e' un buco nel segnale, punto
++    fuori rotta o salto impossibile).
+     scorrevole (default): ogni punto e' giudicato dalla finestra che finisce su di lui
+     (finestre_scorrevoli), quindi con 31 punti di storia tranne a inizio traccia e dopo un
+     buco. Le soglie vanno calcolate allo stesso modo (soglie_da_validazione con scorrevole).
+@@ -557,7 +726,11 @@
+     esito = np.array([""] * n, dtype=object)
+     storia = np.full(n, -1, dtype=int)
+     punteggio = np.full(n, np.nan)
++    punteggio_orizz = np.full(n, np.nan)
+     anomalia = np.zeros(n, dtype=bool)
++    so = soglie.get("orizzonte")                         # soglie senza orizzonte: niente punteggio a orizzonte
++    if so is not None and not scorrevole:
++        warnings.warn("punteggio a orizzonte solo con le finestre scorrevoli: qui non si calcola", stacklevel=2)
+     soglia_estrema = soglie.get("estrema", -np.inf)     # soglie vecchie senza "estrema": solo a contrario
+     modo_soglie = bool(soglie.get("scorrevole", False))   # soglie senza il campo: fatte prima, consecutive
+     if modo_soglie != bool(scorrevole):
+@@ -574,6 +747,18 @@
+             out = punteggi_a_lotti(model, fin["x"][da_valutare], fin["mask"][da_valutare], campioni)
+             # il punto giudicato e' l'ultimo della finestra: passo st - 1 dei punteggi (t = 1..T-1)
+             punteggio[punto[da_valutare]] = out["elbo"][np.arange(len(da_valutare)), st[da_valutare] - 1]
++        if so is not None and len(da_valutare):
++            # origine H passi prima del punto, nella stessa finestra (stesso pezzo di traccia); conta solo se
++            # la nave allora andava ad almeno sog_cancello nodi
++            H = so["passi"]
++            cand = da_valutare[st[da_valutare] - H >= so.get("origine_min", PASSI_RISCALDAMENTO)]
++            orig = st[cand] - H
++            sog0 = fin["raw"][cand, orig, list(conf["feature_order"]).index("SOG")]
++            cand, orig = cand[sog0 >= so["sog_cancello"]], orig[sog0 >= so["sog_cancello"]]
++            if len(cand):
++                punteggio_orizz[punto[cand]] = punteggi_orizzonte(
++                    model, conf, stats, fin["x"][cand], fin["mask"][cand], orig[:, None], so["traiettorie"],
++                    so["minuti"])[:, 0]
+     else:
+         da_valutare = [k for k, e in enumerate(fin["esiti"]) if e == "ok"]
+         for k, (i0, i1) in enumerate(fin["righe"]):
+@@ -590,6 +775,7 @@
+     with np.errstate(invalid="ignore"):
+         sospetto = valutato & np.isfinite(punteggio) & (punteggio < soglia) & (storia > passi_riscaldamento)
+         estremo = sospetto & (punteggio < soglia_estrema)
++        fuori_rotta = valutato & (punteggio_orizz < so["soglia"]) if so is not None else np.zeros(n, dtype=bool)
+     # Nave quasi ferma (lei e il punto prima sotto SOG_FERMO_CONTRARIO): le posizioni ballano e i punteggi
+     # sono bassi anche se va tutto bene, quindi i suoi sospetti non contano per l'a contrario. Esempio:
+     # peschereccio fermo a 0,3 nodi per un'ora, 12 punti sospetti di fila -> nessun allarme; se pero' un
+@@ -611,7 +797,17 @@
+     for a, b in zip(tagli[:-1], tagli[1:]):
+         if conta[a:b].any():
+             anomalia[a:b] = contrario_detection(conta[a:b].astype(int), epsilon) > 0
+-    anomalia |= estremo
++    # Punto estremo subito dopo un buco nel segnale: senza ping la nave ha girato o cambiato velocita' e il
++    # punto nuovo e' lontano da dove il modello lo aspettava, quindi il punteggio e' basso anche se va tutto
++    # bene. Esempio: ping dopo 40 minuti, la nave nel frattempo ha girato: il punto e' a chilometri dalla
++    # previsione. Va segnalato a parte (un AIS spento e' un segnale anche lui), non come movimento strano.
++    # Sulle tracce normali in movimento era la meta' dei falsi allarmi del punto estremo.
++    buco_segnale = np.zeros(n, dtype=bool)
++    if BUCO_SEGNALE_S is not None:
++        with np.errstate(invalid="ignore"):
++            buco_segnale = estremo & (buchi > BUCO_SEGNALE_S)
++    anomalia |= estremo & ~buco_segnale
++    anomalia |= fuori_rotta
+     df = df.copy()
+     df["esito_finestra"] = esito
+     df["storia"] = storia
+@@ -620,6 +816,9 @@
+     df["sospetto"] = sospetto
+     df["estremo"] = estremo
+     df["fermo"] = fermo
++    df["punteggio_orizzonte"] = punteggio_orizz
++    df["fuori_rotta"] = fuori_rotta
++    df["buco_segnale"] = buco_segnale
+     df["anomalia"] = anomalia
+     df["salto_impossibile"] = False
+     if len(fin["tolti"]):
+@@ -631,6 +830,9 @@
+         t["sospetto"] = False
+         t["estremo"] = False
+         t["fermo"] = False
++        t["punteggio_orizzonte"] = np.nan
++        t["fuori_rotta"] = False
++        t["buco_segnale"] = False
+         t["anomalia"] = True
+         t["salto_impossibile"] = True
+         df = pd.concat([df, t], ignore_index=True).sort_values("Timestamp", kind="stable")
+--- a/valutazione/test_anomalie.py
++++ b/valutazione/test_anomalie.py
+@@ -7,6 +7,12 @@
+ In piu' (F7b) un punto e' anomalo anche da solo se il suo punteggio sta sotto la soglia
+ "estrema" (quantile molto basso di tutti i punteggi normali): serve per le anomalie di un
+ punto solo, come un salto di posizione, che l'a contrario per costruzione non vede.
++Con il punteggio a orizzonte (inferenza_locale.ORIZZONTE_MINUTI, modelli con Lat/Lon/dN/dE) si
++prova anche il rilevamento completo di oggi: a contrario, oppure punto estremo che non arriva
++dopo un buco nel segnale (delta_t > BUCO_SEGNALE_S), oppure punto "fuori rotta" (punteggio a
++orizzonte sotto la sua soglia, solo se all'origine la nave andava almeno a SOG_CANCELLO_ORIZZONTE
++nodi). Esempio: una nave a 10 nodi che comincia a girare in tondo; passo per passo ogni punto del
++giro sembra normale, ma 30 minuti dopo e' a chilometri da dove il modello la aspettava.
+ 
+ Dati: blocchi di validazione (navi mai viste in training).
+   - soglie calcolate sui primi 4 blocchi (marzo, maggio, luglio, settembre);
+@@ -165,8 +171,35 @@
+     S = np.isfinite(s) & (s < sg)
+     S[:, :inf.PASSI_RISCALDAMENTO + 1] = False
+     return S, s, S & ~fermi(inf, raw8, fo8)
++
++
++def fuori_rotta(inf, model, conf, stats, raw8, mask, so, fo8):
++    """(F, V): F (N, T) punti fuori rotta, V (N, T) punti valutati, come in rileva_anomalie_traccia:
++    il punto t ha il punteggio a orizzonte dell'origine t - H, se l'origine non e' fra i primi passi
++    (so["origine_min"]) e se li' la SOG dichiarata e' almeno so["sog_cancello"] nodi."""
++    fo = list(conf["feature_order"])
++    x = inf.normalize_sequences(raw8[..., [fo8.index(f) for f in fo]], stats, fo)
++    H, T = so["passi"], raw8.shape[1]
++    orig = np.arange(so["origine_min"], T - H)
++    P = inf.punteggi_orizzonte(model, conf, stats, x, mask, np.broadcast_to(orig, (len(x), len(orig))),
++                               so["traiettorie"], so["minuti"])
++    V = np.zeros(mask.shape, dtype=bool)
++    F = np.zeros(mask.shape, dtype=bool)
++    V[:, orig + H] = np.isfinite(P) & (raw8[:, orig, fo8.index("SOG")] >= so["sog_cancello"])
++    with np.errstate(invalid="ignore"):
++        F[:, orig + H] = V[:, orig + H] & (P < so["soglia"])
++    return F, V
+ 
+ 
++def buchi(inf, raw8, fo8):
++    """(N, T) punti che arrivano dopo un buco nel segnale (delta_t > inf.BUCO_SEGNALE_S secondi): un loro
++    punteggio estremo non e' un'anomalia (buco_segnale in rileva_anomalie_traccia)."""
++    soglia = getattr(inf, "BUCO_SEGNALE_S", None)
++    if soglia is None:
++        return np.zeros(raw8.shape[:2], dtype=bool)
++    return raw8[..., fo8.index("delta_t")] > soglia
++
++
+ def main():
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--cadenza", type=int, default=300)
+@@ -178,6 +211,8 @@
+     ap.add_argument("--max-normali", type=int, default=5000, help="sequenze non ormeggiate qualsiasi per i falsi allarmi")
+     ap.add_argument("--campioni", type=int, default=16)
+     ap.add_argument("--batch", type=int, default=256)
++    ap.add_argument("--orizzonte-traiettorie", type=int, default=None,
++                    help="traiettorie del punteggio a orizzonte (default inferenza_locale.ORIZZONTE_TRAIETTORIE)")
+     ap.add_argument("--seed", type=int, default=0)
+     ap.add_argument("--out", default=str(REPO / "valutazione" / "risultati"))
+     args = ap.parse_args()
+@@ -290,6 +325,37 @@
+                 "falsi_allarmi_normali": {g: float((A_norm[sel] | estremi((S_norm[sel], s_norm[sel]), t)).any(1).mean())
+                                           for g, sel in g_norm.items()}}
+             for q, t in t_estr.items()}}
++        # rilevamento completo di oggi (rileva_anomalie_traccia): a contrario, oppure punto estremo che non arriva
++        # dopo un buco nel segnale, oppure punto fuori rotta (punteggio a orizzonte, con il cancello sulla SOG)
++        if getattr(inf, "ORIZZONTE_MINUTI", None) and all(k in fo for k in inf.FEATURE_ORIZZONTE):
++            so = inf.soglia_orizzonte(model, conf, stats, x, mask[i_cal],
++                                      traiettorie=args.orizzonte_traiettorie or inf.ORIZZONTE_TRAIETTORIE)
++            F = {a: fuori_rotta(inf, model, conf, stats, serie[a], m_pieni, so, fo8) for a in ANOMALIE}
++            F_norm = fuori_rotta(inf, model, conf, stats, raw8[i_norm], mask[i_norm], so, fo8)
++            F_cal = fuori_rotta(inf, model, conf, stats, serie_cal, np.ones((len(serie_cal), T), np.float32), so, fo8)
++            B = {a: buchi(inf, serie[a], fo8) for a in ANOMALIE}
++            B_norm, B_cal = buchi(inf, raw8[i_norm], fo8), buchi(inf, serie_cal, fo8)
++
++            def completo(A_, Ss, F_, B_, t):
++                return A_ | (estremi(Ss, t) & ~B_) | F_
++
++            r["orizzonte"] = dict(so, **{
++                "punti_valutati": {a: float(F[a][1][:, INIZIO:].mean()) for a in ANOMALIE},
++                "solo_fuori_rotta": {
++                    "rilevate": {a: float(F[a][0][:, INIZIO:].any(1).mean()) for a in ANOMALIE},
++                    "falsi_allarmi_calibrazione": float(F_cal[0].any(1).mean()),
++                    "falsi_allarmi_normali": {g: float(F_norm[0][sel].any(1).mean()) for g, sel in g_norm.items()}},
++                "per_quantile_estremo": {
++                    q: {"rilevate": {a: float(completo(A[a], S[a], F[a][0], B[a], t)[:, INIZIO:].any(1).mean())
++                                     for a in ANOMALIE},
++                        "falsi_allarmi_calibrazione": float(completo(A_cal, (S_cal, s_cal), F_cal[0], B_cal, t)
++                                                            .any(1).mean()),
++                        "falsi_allarmi_normali": {
++                            g: float(completo(A_norm[sel], (S_norm[sel], s_norm[sel]), F_norm[0][sel], B_norm[sel], t)
++                                     .any(1).mean()) for g, sel in g_norm.items()},
++                        "normali_con_estremi_dopo_un_buco": float((estremi((S_norm, s_norm), t) & B_norm)
++                                                                  .any(1).mean())}
++                    for q, t in t_estr.items()}})
+         for a in ANOMALIE:
+             r["quota_punti_sospetti"][a] = float(S[a][0][:, INIZIO:].mean())
+             r["rilevate"][a] = {f"{eps:g}": float(contrario_matrice(inf, S[a][2], eps)[:, INIZIO:].any(1).mean())
+@@ -333,6 +399,28 @@
+                                                    for d in c["per_quantile_estremo"].values()))
+         print(f"  calibrazione         " + " ".join(f"{d['falsi_allarmi_calibrazione']:8.1%}"
+                                                    for d in c["per_quantile_estremo"].values()))
++        if "orizzonte" in r:
++            o = r["orizzonte"]
++            sf = o["solo_fuori_rotta"]
++            print(f"fuori rotta (orizzonte {o['minuti']} min = {o['passi']} passi, {o['traiettorie']} traiettorie, "
++                  f"cancello SOG >= {o['sog_cancello']:g} nodi, soglia {o['soglia']:.2f} = quantile {o['quantile']:g} "
++                  f"di {o['n_punti']} punti di calibrazione), da solo:")
++            print("  " + "  ".join(f"{a} {sf['rilevate'][a]:.1%}" for a in ANOMALIE)
++                  + "   | normali " + "  ".join(f"{g} {v:.1%}" for g, v in sf["falsi_allarmi_normali"].items())
++                  + f"  calibrazione {sf['falsi_allarmi_calibrazione']:.1%}")
++            print("  punti valutati dal punto {}: ".format(INIZIO)
++                  + "  ".join(f"{a} {o['punti_valutati'][a]:.0%}" for a in ANOMALIE))
++            print("rilevamento completo di oggi: a contrario oppure punto estremo (non dopo un buco nel segnale) "
++                  "oppure fuori rotta, per quantile")
++            pq = o["per_quantile_estremo"]
++            print(f"  {'anomalia':20s} " + " ".join(f"{q:>8s}" for q in pq))
++            for a in ANOMALIE:
++                print(f"  {a:20s} " + " ".join(f"{d['rilevate'][a]:8.1%}" for d in pq.values()))
++            for g in g_norm:
++                print(f"  normali {g:12s} " + " ".join(f"{d['falsi_allarmi_normali'][g]:8.1%}" for d in pq.values()))
++            print(f"  calibrazione         " + " ".join(f"{d['falsi_allarmi_calibrazione']:8.1%}" for d in pq.values()))
++            print(f"  estremi dopo un buco " + " ".join(f"{d['normali_con_estremi_dopo_un_buco']:8.1%}"
++                                                      for d in pq.values()) + "   (normali, non contati)")
+ 
+     ris["secondi"] = round(time.time() - t0, 1)
+     with open(out_dir / "test_anomalie.json", "w") as f:
+--- a/documentazione.md
++++ b/documentazione.md
+@@ -584,6 +584,27 @@
+ - **Generativo**: Normale con sigma ≥ pavimento fisico per feature
+   (`generative_sigma_min` in `config.json`); prior e posterior con
+   `latent_sigma_min = 1e-4`.
++- **Base del generativo** (`base_generativa` in `config.json`; v1–v3 senza):
++  il generativo parte da una previsione semplice del punto nuovo e la rete
++  impara solo la correzione.
++  - v4 `"dritta"` e v5 `"dritta_tempo"` (`VRNNCell.media_base`): la regola
++    "va dritta", con SOG e COG uguali e spostamento = SOG × tempo lungo la
++    COG. La v5 usa il tempo vero del ping nuovo. Esempio: 10 nodi verso est
++    in 300 s danno 1543 m a est.
++  - v9c (`media_base_corrente`): la nave segue la "corrente" delle rotte. La
++    tabella `tabella_corrente.npz`, salvata accanto ai pesi e letta da
++    `carica_modello`, dà per ogni casella (0,02 / 0,05 / 0,1 gradi) e
++    direzione (32 settori di COG) di quanto girano in media le navi a ogni
++    passo. Esempio: nave a 10 nodi diretta a 40 gradi, in una casella dove
++    il giro medio è −8 gradi: il punto nuovo va 1543 m lungo 32 gradi. Sotto
++    1 nodo il giro non conta, sopra 2 nodi conta tutto.
++  - v9c, **fiducia** (`fiducia_corrente`): la rete decide punto per punto
++    quanto fidarsi della tabella (0 = va dritta, 1 = segue la tabella), con
++    un numero per posizione e spostamento e uno per la COG. Nelle previsioni
++    la fiducia è fissa a 1 (`fiducia_previsione`).
++  - La v9c già allenata si carica e si usa con questi script e con il
++    notebook. Allenarla con `train_in_locale.py` o su Colab non si può
++    ancora (resoconto, §10.12, punto 4).
+ - **Trainer**: `VRNNTrainer.train_step` `@tf.function`, clipping **globale** 5.0
+   (`tf.clip_by_global_norm`), Adam `lr=1e-4`; `eval_step` per la validazione.
+ - **Config default**: `data_dim=8, seq_len=32, batch=32, latent=32, epochs=40`
+@@ -1074,6 +1095,8 @@
+ | Statistiche | `compute_stats_from_sequences` |
+ | Sequenze → npz | `prepare_npz` |
+ | Modello | `VRNNCell`, `VRNN` |
++| Base del generativo (v4, v5, v9c) | `base_generativa`, `VRNNCell.media_base`, `media_base_corrente`, `fiducia_corrente`, `fiducia_previsione` |
++| Tabella corrente (v9c) | `leggi_tabella_corrente`, `salva_tabella_corrente` |
+ | Loss ELBO | `VRNNLossModule` |
+ | Trainer | `VRNNTrainer` |
+ | Loop training + validazione | `train_from_npy`, `evaluate_npy` |
+@@ -1083,11 +1106,12 @@
+ 
+ | Cosa | Nome |
+ |---|---|
+-| Parametri | `FINESTRE_SCORREVOLI`, `PASSI_RISCALDAMENTO`, `QUANTILE_SOSPETTO`, `CELLA_GRADI`, `MIN_PUNTI_CELLA`, `CONTRARIO_EPSILON`, `QUANTILE_ESTREMO`, `SOG_FERMO_CONTRARIO` |
++| Parametri | `FINESTRE_SCORREVOLI`, `PASSI_RISCALDAMENTO`, `QUANTILE_SOSPETTO`, `CELLA_GRADI`, `MIN_PUNTI_CELLA`, `CONTRARIO_EPSILON`, `QUANTILE_ESTREMO`, `SOG_FERMO_CONTRARIO`, `BUCO_SEGNALE_S`, `ORIZZONTE_MINUTI`, `ORIZZONTE_TRAIETTORIE`, `SOG_CANCELLO_ORIZZONTE`, `QUANTILE_ORIZZONTE` |
+ | Caricare un modello | `carica_modello`, `carica_pesi` |
+ | Traccia → finestre | `finestre_scorrevoli` (default), `finestre_da_traccia` (consecutive) |
+ | Punteggi e previsioni | `crea_funzioni_inferenza`, `funzioni_inferenza`, `punteggi_a_lotti`, `posizioni_previste` |
+ | Soglie | `calcola_soglie`, `soglie_da_validazione`, `soglia_per_punti` |
++| Punteggio a orizzonte | `FEATURE_ORIZZONTE`, `passi_orizzonte`, `crea_rollout_orizzonte`, `punteggi_orizzonte`, `soglia_orizzonte` |
+ | A contrario | `contrario_detection`, `NFA` |
+ | Rilevamento su una nave | `rileva_anomalie_traccia` |
+ | Funzioni di Pietro corrette | `predict_nth_future_point`, `detect_anomaly_future_prediction`, `evaluate_prediction_accuracy` |
+@@ -1141,7 +1165,7 @@
+                                "training/checkpoints/300s_v3/sequences_validation.npz")
+ df = rileva_anomalie_traccia(df_nave, model, conf, stats, soglie)
+ # una riga per ping: esito_finestra, storia, punteggio, soglia, sospetto, estremo,
+-# salto_impossibile, anomalia
++# buco_segnale, punteggio_orizzonte, fuori_rotta, salto_impossibile, anomalia
+ ```
+ 
+ Cosa succede, in breve:
+@@ -1188,7 +1212,37 @@
+    (`QUANTILE_ESTREMO = 1e-3`, lo 0,1% più basso di tutti i punteggi normali;
+    scelto con `test_anomalie.py`: salti di 3 km trovati nel 74% dei casi)
+    il punto è anomalia anche da solo (colonna `estremo`).
++   **Buco nel segnale**: un punto estremo che arriva dopo più di
++   `BUCO_SEGNALE_S = 900` secondi senza ping (colonna `buco_segnale`) non è
++   un'anomalia di movimento. Esempio: il ping arriva dopo 40 minuti e intanto
++   la nave ha girato; il modello lo trova lontanissimo da dove la aspettava.
++   Toglie circa 1,3 punti di falsi allarmi (resoconto, §10.11). Per l'a
++   contrario il punto conta lo stesso. `None` spegne la regola.
++6. **Fuori rotta** (punteggio a orizzonte, `punteggi_orizzonte`): alcune
++   anomalie sono lente, come una nave che comincia a girare in tondo, e
++   passo per passo ogni punto sembra normale. Per ogni punto il modello
++   riparte da `ORIZZONTE_MINUTI = 30` minuti prima (6 punti a 300 s) ed
++   estrae `ORIZZONTE_TRAIETTORIE = 16` traiettorie fino al punto (con 8
++   lo stesso punto poteva dare allarme o no a seconda dell'estrazione;
++   con 16 il caso pesa meno e il calcolo dura il doppio). Il
++   punteggio è −distanza dalla traiettoria centrale / (larghezza del
++   ventaglio + 50 m). Sotto la soglia (`QUANTILE_ORIZZONTE = 5e-4` dei
++   punteggi di validazione, `soglie["orizzonte"]`) il punto è **fuori
++   rotta** (colonna `fuori_rotta`). Conta solo se 30 minuti prima la nave
++   andava ad almeno `SOG_CANCELLO_ORIZZONTE = 2` nodi: le navi lente girano
++   e si fermano spesso e davano quasi tutti i falsi allarmi. Esempio: una
++   nave a 10 nodi comincia a girare in tondo; dopo 30 minuti il modello la
++   aspetta 9,3 km avanti con un ventaglio largo 300 m, ma lei è entro 1 km
++   dal punto di partenza: punteggio sotto −23. Con la v9c, da solo, trova
++   circa il 40% dei giri lenti e il 55% delle virate di 90°, con mezzo punto
++   di falsi allarmi in più (resoconto, §10.11). Serve un modello con
++   Lat/Lon/dN/dE (`FEATURE_ORIZZONTE`, dalla v2 in poi) e la finestra
++   scorrevole: con la v1 o con le finestre consecutive
++   `soglie_da_validazione` lo salta da sola. `None` lo spegne.
+ 
++`anomalia` = a contrario, oppure punto estremo che non è un buco nel segnale,
++oppure fuori rotta, oppure salto impossibile.
++
+ Previsione del futuro: `predict_nth_future_point` legge **tutta la storia** e
+ poi genera n passi (il v1 del notebook partiva dal solo ultimo punto). Nel v2 la
+ posizione prevista si ricostruisce sommando gli spostamenti `dN/dE` previsti.
+@@ -1268,7 +1322,7 @@
+ |---|---|---|
+ | `python -m unittest discover -s test` | feature, filtro ormeggio, salti impossibili, statistiche, pavimento sigma, config, inferenza con la storia, a contrario, soglie, funzioni di Pietro, finestra scorrevole (finestre uguali a quelle del training, punteggio dell'ultimo ping, soglie dai ping con almeno 16 di storia, avviso se soglie e rilevamento usano modi diversi), notebook uguale agli script e caricabile con tf-keras; pipeline dati: filtro dei salti uguale a training e notebook del dataset, un giorno AIS finto pulito-unito-ricampionato con e senza filtro, opzioni da terminale (anche le forme vecchie) | a schermo |
+ | `python valutazione/verifica_inferenza.py` | v1, v2 e v3 su 20.000 sequenze di validazione (senza salti impossibili, come nel training v3): loss per gruppo (ormeggiate / lente / in movimento), errore sul punto dopo, previsione a 1 h con e senza storia, contro la regola "va dritta" | `valutazione/risultati/300s/verifica_inferenza.json` |
+-| `python valutazione/test_anomalie.py` | soglie dai blocchi di validazione di marzo–settembre, prova su novembre e gennaio con anomalie inserite a mano (salto di 3 km, velocità incoerente, giri lenti, deviazione di 90°): falsi allarmi e anomalie trovate | `valutazione/risultati/300s/test_anomalie.json` |
++| `python valutazione/test_anomalie.py` | soglie dai blocchi di validazione di marzo–settembre, prova su novembre e gennaio con anomalie inserite a mano (salto di 3 km, velocità incoerente, giri lenti, deviazione di 90°): falsi allarmi e anomalie trovate; con il punteggio a orizzonte anche il rilevamento completo (fuori rotta con il cancello sulla SOG, punti estremi dopo un buco nel segnale non contati). `--orizzonte-traiettorie` cambia il numero di traiettorie | `valutazione/risultati/300s/test_anomalie.json` |
+ | `python valutazione/visore_inferenza.py` | pagina HTML per vedere il modello all'opera su 20 tracce di novembre e gennaio (navi mai viste in training): punti colorati come li giudica il rilevamento, previsione delle 2 ore dopo da un punto scelto con il cursore (traiettoria centrale, 6 traiettorie estratte, regola "va dritta") contro la strada vera, punteggio punto per punto e test con anomalie inserite a metà traccia. Soglie dai primi 4 blocchi, con il metodo della finestra scorrevole. Opzioni `--modelli` (default v5 e v3) e `--tracce` | `valutazione/visore/visore_inferenza.html` (modello della pagina: `valutazione/visore/modello_pagina.html`) |
+ | `python valutazione/confronto_finestre.py` | finestre consecutive contro finestra scorrevole: soglie per ciascun modo dai primi 4 blocchi di validazione, anomalie inserite sul taglio fra due finestre (ping 32) e a metà finestra (ping 48) in tratti di 96 ping in movimento degli altri blocchi: anomalie trovate, ritardo, falsi allarmi | `valutazione/risultati/300s/confronto_finestre.json` |
+ 

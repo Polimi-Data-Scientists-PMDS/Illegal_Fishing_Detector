@@ -1,0 +1,43 @@
+TensorFlow version: 2.21.0
+GPU available: []
+[CADENZA 300 s] finestre 32, anomalia dal punto 16, orizzonte 30 min = 6 passi, 23 partenze, centro medoide, K 8
+[DATI] 29650 sequenze dalla cache sequenze_block_2024-03-20_to_2024-03-31_clean_300s_8128d61e.npz
+[DATI] 39201 sequenze dalla cache sequenze_block_2024-05-01_to_2024-05-12_clean_300s_a8e4f8b3.npz
+[DATI] 42984 sequenze dalla cache sequenze_block_2024-07-10_to_2024-07-20_clean_300s_71062d63.npz
+[DATI] 33543 sequenze dalla cache sequenze_block_2024-09-20_to_2024-09-30_clean_300s_df818309.npz
+[DATI] 26143 sequenze dalla cache sequenze_block_2024-11-01_to_2024-11-10_clean_300s_2c8c762b.npz
+[DATI] 27605 sequenze dalla cache sequenze_block_2025-01-13_to_2025-01-22_clean_300s_01cb5c91.npz
+[DATI] soglie 6000, prova 1000, normali 2000, calibrazione 1000; 46 s
+Modello v5 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v5/weights/weights_best.weights.h5
+  300s_v5:best: rilevamento di oggi pronto (epsilon 1e-09) in 80 s
+  300s_v5:best: punteggi a orizzonte in 247 s; soglie {'0.01': -77.37096862792968, '0.003': -112.6085140991211, '0.001': -147.13484527587892, '0.0003': -198.46133856201172}
+
+==== 300s_v5:best (300 s, orizzonte 30 min): sequenze trovate dal punto 16
+                                salto velocita_i giri_lenti deviazione   falsi: nessuna  calibr.  movimento  lente
+  oggi                          72.1%      94.2%      42.1%      23.3%            2.0%     1.7%       2.8%   7.2%
+  orizzonte q=0.01               9.6%       5.1%      59.7%      70.1%           11.0%     9.8%      14.3%   0.0%
+  orizzonte q=0.003              3.6%       2.0%      43.6%      56.8%            4.7%     3.7%       5.2%   0.0%
+  orizzonte q=0.001              1.3%       0.6%      25.8%      45.0%            1.2%     1.0%       1.6%   0.0%
+  orizzonte q=0.0003             0.4%       0.2%       5.6%      28.0%            0.3%     0.2%       0.3%   0.0%
+  oggi + orizz. q=0.01          76.2%      94.7%      73.0%      72.5%           12.8%    11.0%      16.7%   7.2%
+  oggi + orizz. q=0.003         74.0%      94.4%      63.8%      60.6%            6.6%     5.1%       7.9%   7.2%
+  oggi + orizz. q=0.001         72.9%      94.2%      54.3%      50.2%            3.1%     2.6%       4.3%   7.2%
+  oggi + orizz. q=0.0003        72.3%      94.2%      44.9%      36.7%            2.3%     1.8%       3.2%   7.2%
+  (247 s)
+Modello v3 caricato da /Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v3/weights/weights_best.weights.h5
+  300s_v3:best: rilevamento di oggi pronto (epsilon 1e-09) in 32 s
+  300s_v3:best: punteggi a orizzonte in 115 s; soglie {'0.01': -82.86379089355468, '0.003': -131.44127349853517, '0.001': -184.2995755004883, '0.0003': -247.33610833740235}
+
+==== 300s_v3:best (300 s, orizzonte 30 min): sequenze trovate dal punto 16
+                                salto velocita_i giri_lenti deviazione   falsi: nessuna  calibr.  movimento  lente
+  oggi                          51.8%      97.7%      45.8%      14.6%            2.2%     1.5%       2.9%   7.2%
+  orizzonte q=0.01               6.9%       5.1%      15.4%      45.0%            6.5%     6.2%      11.2%   0.0%
+  orizzonte q=0.003              2.6%       1.3%       1.0%      10.5%            2.7%     2.0%       4.0%   0.0%
+  orizzonte q=0.001              1.2%       0.4%       0.0%       1.9%            0.8%     0.7%       1.5%   0.0%
+  orizzonte q=0.0003             0.3%       0.1%       0.0%       0.2%            0.3%     0.3%       0.5%   0.0%
+  oggi + orizz. q=0.01          56.1%      97.9%      51.8%      49.6%            7.8%     7.3%      13.4%   7.2%
+  oggi + orizz. q=0.003         53.6%      97.8%      46.3%      22.3%            4.6%     3.4%       6.4%   7.2%
+  oggi + orizz. q=0.001         52.8%      97.7%      45.8%      16.0%            2.9%     2.1%       4.1%   7.2%
+  oggi + orizz. q=0.0003        52.0%      97.7%      45.8%      14.7%            2.4%     1.7%       3.3%   7.2%
+  (115 s)
+fatto in 407.2 s -> punteggio_orizzonte_300s_30min_tutti.json

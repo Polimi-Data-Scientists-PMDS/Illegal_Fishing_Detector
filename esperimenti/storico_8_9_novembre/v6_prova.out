@@ -1,0 +1,44 @@
+TensorFlow version: 2.21.0
+GPU available: []
+v5 di partenza (/Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v5/weights/weights_best.weights.h5): ELBO -17.6698 passi 0.6548
+  errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 575 m (4858) regola 582 m (5342), meglio nel 55%; 12 passi modello 2057 m (12430) regola 2165 m (13682), meglio nel 55%
+  lambda 0.0 passo 500: elbo -17.7428 passi 0.6450
+  lambda 0.0 passo 1000: elbo -17.7636 passi 0.6389
+  lambda 0.0 passo 1500: elbo -17.7348 passi 0.6381
+  lambda 0.0 passo 2000: elbo -17.6393 passi 0.6546
+  lambda 0.0 passo 2500: elbo -17.7028 passi 0.6377
+  lambda 0.0 passo 3000: elbo -17.6494 passi 0.6429
+  lambda 0.0 passo 3500: elbo -17.6847 passi 0.6432
+  lambda 0.0 passo 4000: elbo -17.7165 passi 0.6456
+lambda 0.0 (media, lr 5e-05): 4000 passi in 286 s, ELBO -17.6854 passi 0.6571
+  errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 571 m (4919) regola 582 m (5342), meglio nel 56%; 12 passi modello 2051 m (12524) regola 2165 m (13682), meglio nel 58%
+  lambda 0.25 passo 500: elbo -17.7410 passi 0.6416
+  lambda 0.25 passo 1000: elbo -17.7664 passi 0.6332
+  lambda 0.25 passo 1500: elbo -17.7374 passi 0.6312
+  lambda 0.25 passo 2000: elbo -17.6387 passi 0.6468
+  lambda 0.25 passo 2500: elbo -17.7023 passi 0.6289
+  lambda 0.25 passo 3000: elbo -17.6465 passi 0.6344
+  lambda 0.25 passo 3500: elbo -17.6833 passi 0.6341
+  lambda 0.25 passo 4000: elbo -17.7183 passi 0.6355
+lambda 0.25 (media, lr 5e-05): 4000 passi in 418 s, ELBO -17.6915 passi 0.6472
+  errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 571 m (4798) regola 582 m (5342), meglio nel 57%; 12 passi modello 2030 m (12309) regola 2165 m (13682), meglio nel 59%
+  lambda 1.0 passo 500: elbo -17.7367 passi 0.6348
+  lambda 1.0 passo 1000: elbo -17.7631 passi 0.6241
+  lambda 1.0 passo 1500: elbo -17.7303 passi 0.6201
+  lambda 1.0 passo 2000: elbo -17.6318 passi 0.6363
+  lambda 1.0 passo 2500: elbo -17.6955 passi 0.6185
+  lambda 1.0 passo 3000: elbo -17.6407 passi 0.6237
+  lambda 1.0 passo 3500: elbo -17.6732 passi 0.6227
+  lambda 1.0 passo 4000: elbo -17.7112 passi 0.6259
+lambda 1.0 (media, lr 5e-05): 4000 passi in 334 s, ELBO -17.6943 passi 0.6375
+  errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 576 m (4716) regola 582 m (5342), meglio nel 58%; 12 passi modello 2003 m (11901) regola 2165 m (13682), meglio nel 60%
+  lambda 4.0 passo 500: elbo -17.7164 passi 0.6266
+  lambda 4.0 passo 1000: elbo -17.7419 passi 0.6167
+  lambda 4.0 passo 1500: elbo -17.7111 passi 0.6120
+  lambda 4.0 passo 2000: elbo -17.6093 passi 0.6284
+  lambda 4.0 passo 2500: elbo -17.6773 passi 0.6120
+  lambda 4.0 passo 3000: elbo -17.6227 passi 0.6159
+  lambda 4.0 passo 3500: elbo -17.6535 passi 0.6146
+  lambda 4.0 passo 4000: elbo -17.6923 passi 0.6192
+lambda 4.0 (media, lr 5e-05): 4000 passi in 232 s, ELBO -17.6675 passi 0.6284
+  errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 586 m (4714) regola 582 m (5342), meglio nel 57%; 12 passi modello 1975 m (11382) regola 2165 m (13682), meglio nel 60%
