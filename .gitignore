@@ -31,6 +31,24 @@ training/checkpoints/*
 !training/checkpoints/300s
 # Ma sequences.npz del 300s comunque escluso (>100MB, limite GitHub)
 training/checkpoints/300s/sequences.npz
+# Modelli successivi (dal 9 novembre 2026): si tengono in git i file piccoli che servono
+# a usarli e a tornare indietro (configurazione, statistiche, tabella corrente, pesi
+# migliori, andamento del training). Sequenze, log lunghi e pesi di ogni epoca restano fuori.
+!training/checkpoints/300s_*/
+!training/checkpoints/30s_*_v*/
+training/checkpoints/300s_*/*
+training/checkpoints/30s_*_v*/*
+!training/checkpoints/300s_*/*.json
+!training/checkpoints/30s_*_v*/*.json
+!training/checkpoints/300s_*/training_log.csv
+!training/checkpoints/30s_*_v*/training_log.csv
+!training/checkpoints/300s_*/tabella_corrente.npz
+!training/checkpoints/300s_*/weights/
+!training/checkpoints/30s_*_v*/weights/
+training/checkpoints/300s_*/weights/*
+training/checkpoints/30s_*_v*/weights/*
+!training/checkpoints/300s_*/weights/weights_best.weights.h5
+!training/checkpoints/30s_*_v*/weights/weights_best.weights.h5
 
 training/archive/
 

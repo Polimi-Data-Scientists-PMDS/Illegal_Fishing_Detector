@@ -1,0 +1,59 @@
+{
+  "model_tag": "v2",
+  "cadence_sec": 300,
+  "feature_order": [
+    "Latitude",
+    "Longitude",
+    "dN",
+    "dE",
+    "SOG",
+    "COG_sin",
+    "COG_cos",
+    "delta_t"
+  ],
+  "data_dim": 8,
+  "seq_len": 32,
+  "latent_size": 32,
+  "rnn_hidden_size": 64,
+  "fcnet_hidden_sizes": [
+    64,
+    64
+  ],
+  "encoded_data_size": 32,
+  "encoded_latent_size": 32,
+  "generative_class": "normal",
+  "latent_sigma_min": 0.0001,
+  "sigma_floor_phys": {
+    "Latitude": 500.0,
+    "Longitude": 500.0,
+    "dN": 10.0,
+    "dE": 10.0,
+    "SOG": 0.1,
+    "COG_sin": 0.01,
+    "COG_cos": 0.01,
+    "delta_t": 5.0
+  },
+  "generative_sigma_min": [
+    0.0037510179527900974,
+    0.0033098307280714683,
+    0.004539783338444992,
+    0.0033361590981471766,
+    0.017959549449768523,
+    0.01415043265260759,
+    0.014143611194670856,
+    0.03545678299792367
+  ],
+  "moored_radius_m": 30.0,
+  "moored_sog_max": 0.5,
+  "max_delta_t_seconds": 3600,
+  "learning_rate": 0.0001,
+  "batch_size": 32,
+  "beta": 1.0,
+  "grad_clip_norm": 5.0,
+  "grad_clip": "globale",
+  "epochs": 40,
+  "early_stop_patience": 6,
+  "lr_patience": 3,
+  "lr_min": 1e-05,
+  "seed": 42
+}

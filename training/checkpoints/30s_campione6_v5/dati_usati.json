@@ -1,0 +1,4 @@
+{
+  "training": "/Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/30s_campione6_dati/sequences.npz",
+  "validazione": "/Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/30s_campione6_dati/sequences_validation.npz"
+}
