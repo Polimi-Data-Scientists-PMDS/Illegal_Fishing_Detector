@@ -321,6 +321,35 @@ class TestValutazioneOrizzonte(unittest.TestCase):
             inf.BUCO_SEGNALE_S = vecchio
 
 
+class TestVisoreStati(unittest.TestCase):
+    """valutazione/visore_inferenza.py: una lettera per punto, con fuori rotta e buchi nel segnale."""
+
+    def test_lettere(self):
+        import importlib.util
+        prima = list(sys.path)
+        sys.path.insert(0, str(REPO / "valutazione"))
+        try:
+            spec = importlib.util.spec_from_file_location("visore_inferenza", REPO / "valutazione" / "visore_inferenza.py")
+            vis = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(vis)
+        finally:
+            sys.path[:] = prima
+        F, T = False, True
+        #        salto estremo buco fuori anomalia sospetto esito          punteggio storia  atteso
+        righe = [(T, F, F, F, T, F, "salto", np.nan, -1, "x"),
+                 (F, T, T, F, T, T, "ok", -20.0, 10, "a"),     # buco, ma anche a contrario: e' un'anomalia
+                 (F, T, T, F, F, T, "ok", -20.0, 10, "b"),     # buco e basta: segnalato, non anomalia
+                 (F, T, F, F, T, T, "ok", -20.0, 10, "e"),
+                 (F, F, F, T, T, F, "ok", 5.0, 10, "f"),
+                 (F, F, F, F, F, T, "ok", -2.0, 10, "s"),
+                 (F, F, F, F, F, F, "ormeggiata", np.nan, 10, "m"),
+                 (F, F, F, F, F, F, "ok", 5.0, 10, "o"),
+                 (F, F, F, F, F, F, "ok", 5.0, 2, "-")]
+        det = pd.DataFrame(righe, columns=["salto_impossibile", "estremo", "buco_segnale", "fuori_rotta", "anomalia",
+                                           "sospetto", "esito_finestra", "punteggio", "storia", "atteso"])
+        self.assertEqual(vis.stato_punti(det, len(det), np.arange(len(det))), "".join(det["atteso"]))
+
+
 NUOVE_COSTANTI = ["ORIZZONTE_MINUTI", "ORIZZONTE_TRAIETTORIE", "SOG_CANCELLO_ORIZZONTE", "QUANTILE_ORIZZONTE",
                   "BUCO_SEGNALE_S", "SOG_FERMO_CONTRARIO", "FEATURE_ORIZZONTE"]
 

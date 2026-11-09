@@ -9,13 +9,15 @@ della riga "const D = ..." (le previsioni in base64, interi a 16 bit, per tenere
 Dati: tracce delle navi degli ultimi 2 blocchi di validazione (novembre 2024 e gennaio 2025), mai
 viste in training; le soglie vengono dai primi 4 blocchi, come in test_anomalie.py, ma con il metodo
 delle finestre scorrevoli (passi con almeno STORIA_MIN_SOGLIE punti di storia, come
-soglie_da_validazione). Una traccia = un pezzo fra due buchi di piu' di un'ora, al massimo 24 h,
+soglie_da_validazione); per i modelli con dN/dE anche la soglia del punteggio a orizzonte
+(soglia_orizzonte, dalle stesse sequenze). Una traccia = un pezzo fra due buchi di piu' di un'ora, al massimo 24 h,
 una sola per nave: 3 su 5 di navi veloci (SOG mediana >= 6 nodi), 2 su 5 di navi lente (1-6 nodi:
 pescherecci, manovre).
 
 Per ogni traccia e ogni modello:
   - rilevamento come in inferenza_locale.rileva_anomalie_traccia (finestre scorrevoli, soglie per
-    cella, a contrario, punto estremo, salti impossibili);
+    cella, a contrario, punto estremo, fuori rotta con il punteggio a orizzonte, buchi nel segnale,
+    salti impossibili);
   - da un punto ogni PASSO_ORIGINI (con almeno 15 punti di storia): previsione delle 2 ore dopo
     (24 passi) leggendo prima la storia (31 punti, o gli ultimi 16 a inizio traccia), con la
     traiettoria centrale (previsione_centrale) e N_VENTAGLIO delle 16 traiettorie estratte;
@@ -26,7 +28,7 @@ nord, velocita' falsa (+10 nodi), giri lenti (raggio 500 m a 3 nodi), virata di 
 traccia continua per 3 ore dopo l'inizio dell'anomalia.
 
 Uso:
-    python valutazione/visore_inferenza.py                                  # v5 e v3, 20 tracce
+    python valutazione/visore_inferenza.py                                  # v9c 36 e v5, 20 tracce
     python valutazione/visore_inferenza.py --modelli 300s_v5:best --tracce 10
 """
 
@@ -93,31 +95,42 @@ def scegli_tracce(til, files, n, rng):
 
 
 def soglie_scorrevoli(inf, til, model, conf, stats, raw8, mask, campioni):
-    """Soglie per cella con il metodo di soglie_da_validazione (passi con storia >= STORIA_MIN_SOGLIE)."""
+    """Soglie per cella con il metodo di soglie_da_validazione (passi con storia >= STORIA_MIN_SOGLIE) e,
+    se il modello ha le feature che servono, la soglia del punteggio a orizzonte (soglie["orizzonte"])."""
     fo8, fo = til.FEATURE_ORDER, list(conf["feature_order"])
     idx = [fo8.index(f) for f in fo]
-    out = inf.punteggi_a_lotti(model, inf.normalize_sequences(raw8[..., idx], stats, fo), mask, campioni)
+    x = inf.normalize_sequences(raw8[..., idx], stats, fo)
+    out = inf.punteggi_a_lotti(model, x, mask, campioni)
     v = mask[:, 1:] > 0
     v[:, :inf.STORIA_MIN_SOGLIE - 1] = False
     soglie = inf.calcola_soglie(out["elbo"][v], raw8[:, 1:, fo8.index("Latitude")][v],
                                 raw8[:, 1:, fo8.index("Longitude")][v])
     soglie["scorrevole"] = True
     soglie["storia_min"] = int(inf.STORIA_MIN_SOGLIE)
+    if inf.ORIZZONTE_MINUTI is not None and all(f in fo for f in inf.FEATURE_ORIZZONTE):
+        soglie["orizzonte"] = inf.soglia_orizzonte(model, conf, stats, x, mask)
     return soglie
 
 
 def stato_punti(det, n, righe):
-    """Una lettera per punto: x salto impossibile, e estremo, a anomalia (a contrario), s sospetto,
-    o normale, m finestra ormeggiata, - non giudicato (inizio traccia o dopo un buco)."""
+    """Una lettera per punto: x salto impossibile, e estremo, f fuori rotta (punteggio a orizzonte),
+    a anomalia (a contrario), b buco nel segnale (punto estremo dopo piu' di BUCO_SEGNALE_S secondi
+    senza ping: segnalato, non e' un'anomalia), s sospetto, o normale, m finestra ormeggiata,
+    - non giudicato (inizio traccia o dopo un buco). Se un punto e' piu' cose vale la prima."""
     st = np.array(["-"] * n)
     for k, r in enumerate(det.itertuples()):
         i = righe[k]
+        buco = bool(getattr(r, "buco_segnale", False))
         if r.salto_impossibile:
             st[i] = "x"
-        elif r.estremo:
+        elif r.estremo and not buco:
             st[i] = "e"
+        elif getattr(r, "fuori_rotta", False):
+            st[i] = "f"
         elif r.anomalia:
             st[i] = "a"
+        elif buco:
+            st[i] = "b"
         elif r.sospetto:
             st[i] = "s"
         elif r.esito_finestra == "ormeggiata":
@@ -168,10 +181,12 @@ def gira_modello(inf, til, model, conf, stats, soglie, scenari, campioni, lotto)
         righe = np.searchsorted(df["Timestamp"].to_numpy(), det["Timestamp"].to_numpy())
         punt = np.full(n, np.nan)
         sogl = np.full(n, np.nan)
+        orizz = np.full(n, np.nan)
         punt[righe] = det["punteggio"].to_numpy()
         sogl[righe] = det["soglia"].to_numpy()
-        risultati.append({"punt": [None if not np.isfinite(v) else round(float(v), 1) for v in punt],
-                          "soglia": [None if not np.isfinite(v) else round(float(v), 1) for v in sogl],
+        orizz[righe] = det["punteggio_orizzonte"].to_numpy(dtype=float)
+        tondo = lambda a: [None if not np.isfinite(v) else round(float(v), 1) for v in a]   # noqa: E731
+        risultati.append({"punt": tondo(punt), "soglia": tondo(sogl), "orizz": tondo(orizz),
                           "stato": stato_punti(det, n, righe), "orig": [], "pla": [], "plo": [],
                           "pt": [], "vla": [], "vlo": [], "err": []})
         fin = inf.finestre_scorrevoli(df, conf, stats)
@@ -220,7 +235,7 @@ def gira_modello(inf, til, model, conf, stats, soglie, scenari, campioni, lotto)
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--modelli", nargs="+", default=["300s_v5:best", "300s_v3:best"])
+    ap.add_argument("--modelli", nargs="+", default=["300s_v9c_36:best", "300s_v5:best"])
     ap.add_argument("--tracce", type=int, default=20)
     ap.add_argument("--blocchi-soglie", type=int, default=4)
     ap.add_argument("--max-soglie", type=int, default=6000, help="sequenze di calibrazione per le soglie")
@@ -269,23 +284,29 @@ def main():
                                      "modelli": {}}
         dati_tracce.append(voce)
 
-    nomi = []
+    nomi, orizzonte = [], {}
     for spec in args.modelli:
         cartella, pesi = spec.split(":")
         tm = time.time()
         model, conf, stats = inf.carica_modello(str(CHECKPOINT_BASE / cartella), pesi)
         soglie = soglie_scorrevoli(inf, til, model, conf, stats, raw8[cal], mask[cal], args.campioni)
+        so = soglie.get("orizzonte")
         print(f"  {spec}: soglie in {time.time() - tm:.0f} s (globale {soglie['globale']:.1f}, "
-              f"estrema {soglie['estrema']:.1f}, {len(soglie['celle'])} celle)", flush=True)
+              f"estrema {soglie['estrema']:.1f}, {len(soglie['celle'])} celle"
+              + (f", orizzonte {so['soglia']:.1f} da {so['n_punti']} punti" if so else ", senza orizzonte") + ")",
+              flush=True)
         ris = gira_modello(inf, til, model, conf, stats, soglie, scenari, args.campioni, args.lotto)
         for sc, r in zip(scenari, ris):
             dati_tracce[sc["traccia"]]["scenari"][sc["tipo"]]["modelli"][cartella] = r
         nomi.append(cartella)
+        orizzonte[cartella] = None if so is None else {"soglia": round(so["soglia"], 1), "minuti": so["minuti"],
+                                                       "sog_cancello": so["sog_cancello"]}
         print(f"  {spec}: fatto in {time.time() - tm:.0f} s", flush=True)
 
     dati = {"modelli": nomi, "pesi": {s.split(":")[0]: s.split(":")[1] for s in args.modelli},
             "test": TEST, "scala": SCALA, "orizzonti_s": ORIZZONTI_S, "n_futuro": N_FUTURO,
-            "n_ventaglio": N_VENTAGLIO,
+            "n_ventaglio": N_VENTAGLIO, "orizzonte": orizzonte,
+            "buco_s": inf.BUCO_SEGNALE_S,
             "creato": time.strftime("%Y-%m-%d %H:%M"), "tracce": dati_tracce}
     pagina = (QUI / "modello_pagina.html").read_text(encoding="utf-8")
     testo = json.dumps(dati, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")

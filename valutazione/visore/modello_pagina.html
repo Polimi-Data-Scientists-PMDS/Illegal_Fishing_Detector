@@ -14,7 +14,7 @@
     --sfondo: #f6f7f9; --carta: #ffffff; --testo: #1f2328; --tenue: #5f6672; --bordo: #dde1e6;
     --vero: #1f2328; --modello: #1a56db; --ventaglio: #8fb1ef; --regola: #e8710a;
     --normale: #2e9e5b; --sospetto: #e0a800; --anomalia: #d9363e; --estremo: #8e1b6e;
-    --salto: #7b2fbe; --orm: #9aa0a6; --nongiud: #c4c7cc;
+    --salto: #7b2fbe; --orm: #9aa0a6; --nongiud: #c4c7cc; --fuori: #0b97b3; --buco: #46566b;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--sfondo); color: var(--testo);
@@ -82,6 +82,9 @@
     <h3>Punteggio del modello, punto per punto</h3>
     <p>Quanto il modello si aspettava ogni punto (ELBO): sotto la soglia rossa il punto è sospetto. Clic per spostare il punto di partenza.</p>
     <svg class="grafico" id="grafPunt" height="190"></svg>
+    <h3>Punteggio a orizzonte</h3>
+    <p id="notaOrizz"></p>
+    <svg class="grafico" id="grafOrizz" height="130"></svg>
     <h3>Errore della previsione a 1 ora</h3>
     <p>Distanza fra la posizione prevista e quella vera un'ora dopo il punto di partenza: modello (blu) e regola "va dritta" (arancio).</p>
     <svg class="grafico" id="grafErr" height="130"></svg>
@@ -102,13 +105,15 @@ if (!D) {
 }
 
 const COLORE = { o: "var(--normale)", s: "var(--sospetto)", a: "var(--anomalia)", e: "var(--estremo)",
-                 x: "var(--salto)", m: "var(--orm)", "-": "var(--nongiud)" };
+                 f: "var(--fuori)", x: "var(--salto)", b: "var(--buco)", m: "var(--orm)", "-": "var(--nongiud)" };
+const BUCO_MIN = D && D.buco_s ? Math.round(D.buco_s / 60) : 15;
 const NOME_STATO = { o: "normale", s: "sospetto (sotto la soglia)", a: "anomalia (tanti sospetti vicini)",
-                     e: "anomalia (punto estremo)", x: "salto impossibile", m: "ormeggiata, non giudicata",
-                     "-": "non giudicato (inizio traccia o dopo un buco)" };
+                     e: "anomalia (punto estremo)", f: "anomalia (fuori rotta: lontano da dove la aspettava il modello)",
+                     x: "salto impossibile", b: `buco nel segnale (punto estremo dopo più di ${BUCO_MIN} min senza ping, non è un'anomalia)`,
+                     m: "ormeggiata, non giudicata", "-": "non giudicato (inizio traccia o dopo un buco)" };
 const NOME_TEST = { nessuna: "Traccia vera", salto: "Salto di 3 km a nord", velocita_incoerente: "Velocità falsa (+10 nodi)",
                     giri_lenti: "Giri lenti (raggio 500 m, 3 nodi)", deviazione_90: "Virata di 90°" };
-const ANOMALI = new Set(["a", "e", "x"]);
+const ANOMALI = new Set(["a", "e", "f", "x"]);
 const R = 6371000, NODO = 0.514444;
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const colore = c => cssVar(COLORE[c].slice(4, -1));
@@ -137,6 +142,7 @@ function interp(x, xs, ys) {
 }
 const scen = () => D.tracce[stato.ti].scenari[stato.test];
 const mod = () => scen().modelli[stato.modello];
+const orizz = () => (D.orizzonte || {})[stato.modello] || null;     // soglia del punteggio a orizzonte del modello
 // previsioni salvate in base64 (interi a 16 bit): si decodificano la prima volta che servono
 function dec(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer); }
 function prev(m) {
@@ -167,11 +173,13 @@ function disegnaTraccia(adatta) {
   }
   L.polyline(sc.lat.map((v, k) => [v, sc.lon[k]]), { color: "#5f6672", weight: 2.2, opacity: 0.85 }).addTo(gTraccia);
   for (let i = 0; i < n; i++) {
-    const c = m.stato[i], grande = ANOMALI.has(c) || c === "s";
+    const c = m.stato[i], grande = ANOMALI.has(c) || c === "s" || c === "b";
     L.circleMarker([sc.lat[i], sc.lon[i]], { radius: grande ? 4.5 : 3, weight: grande ? 1 : 0, color: "#fff",
       fillColor: colore(c), fillOpacity: 0.95 })
       .bindTooltip(() => `punto ${i} · ${ora(sc, i)}<br>SOG ${sc.sog[i]} nodi · COG ${sc.cog[i]}°<br>` +
-        `punteggio ${m.punt[i] ?? "–"} · soglia ${m.soglia[i] ?? "–"}<br><b>${NOME_STATO[c]}</b>`)
+        `punteggio ${m.punt[i] ?? "–"} · soglia ${m.soglia[i] ?? "–"}` +
+        (orizz() && m.orizz[i] != null ? `<br>a orizzonte ${m.orizz[i]} · soglia ${orizz().soglia}` : "") +
+        `<br><b>${NOME_STATO[c]}</b>`)
       .on("click", () => vaiAlPunto(i)).addTo(gTraccia);
   }
   if (sc.i0 != null) L.circleMarker([sc.lat[sc.i0], sc.lon[sc.i0]], { radius: 11, color: cssVar("--anomalia"), weight: 2.5,
@@ -231,9 +239,10 @@ function pannello() {
     <div class="riga"><span>durata · punti</span><span>${tr.ore} h · ${D.tracce[stato.ti].scenari.nessuna.lat.length}</span></div>
     <div class="riga"><span>velocità mediana</span><span>${tr.sog_mediana} nodi (${tr.tipo})</span></div>
     <h2>Rilevamento (${stato.modello})</h2>
-    <div class="riga"><span>punti anomali</span><span>${conta("aex")} su ${n}</span></div>
-    <div class="riga"><span>· di cui estremi / salti</span><span>${conta("e")} / ${conta("x")}</span></div>
-    <div class="riga"><span>punti sospetti</span><span>${conta("s")}</span></div>`;
+    <div class="riga"><span>punti anomali</span><span>${conta("aefx")} su ${n}</span></div>
+    <div class="riga"><span>· di cui estremi / fuori rotta / salti</span><span>${conta("e")} / ${conta("f")} / ${conta("x")}</span></div>
+    <div class="riga"><span>punti sospetti</span><span>${conta("s")}</span></div>
+    <div class="riga"><span>buchi nel segnale (non anomalie)</span><span>${conta("b")}</span></div>`;
   if (sc.i0 != null) {
     const prima = [...m.stato.slice(0, sc.i0)].filter(c => ANOMALI.has(c)).length;
     const k = [...m.stato].findIndex((c, i) => i >= sc.i0 && ANOMALI.has(c));
@@ -249,6 +258,7 @@ function pannello() {
       <div class="riga"><span>ora</span><span>${ora(sc, r)}</span></div>
       <div class="riga"><span>SOG · COG</span><span>${sc.sog[r]} nodi · ${sc.cog[r]}°</span></div>
       <div class="riga"><span>punteggio · soglia</span><span>${m.punt[r] ?? "–"} · ${m.soglia[r] ?? "–"}</span></div>
+      ${orizz() ? `<div class="riga"><span>a orizzonte · soglia</span><span>${m.orizz[r] ?? "–"} · ${orizz().soglia}</span></div>` : ""}
       <div class="riga"><span>stato del punto</span><span style="color:${colore(m.stato[r])};font-weight:600">${NOME_STATO[m.stato[r]].split(" (")[0]}</span></div>
       <table><tr><th>errore</th><th>30 min</th><th>1 h</th><th>2 h</th></tr>
       <tr><td style="color:var(--modello)">modello</td>${cella(e[0], e[3])}${cella(e[1], e[4])}${cella(e[2], e[5])}</tr>
@@ -266,7 +276,7 @@ function pannello() {
     <div><span class="linea" style="border-color:var(--ventaglio)"></span>altre traiettorie possibili (ventaglio)</div>
     <div><span class="linea" style="border-color:var(--regola);border-top-style:dashed"></span>regola "va dritta" (stessa SOG e COG)</div>
     <div class="nota" style="margin:2px 0">cerchietti: posizioni a 30 min, 1 h, 2 h (più grandi = più lontano)</div>
-    ${["o", "s", "a", "e", "x", "m", "-"].map(c => `<div><span class="pallino" style="background:${colore(c)}"></span>${NOME_STATO[c]}</div>`).join("")}
+    ${["o", "s", "a", "e", "f", "x", "b", "m", "-"].map(c => `<div><span class="pallino" style="background:${colore(c)}"></span>${NOME_STATO[c]}</div>`).join("")}
     </div><div class="nota">Previsione da un punto ogni 10 minuti, con la storia letta dal modello. Dati: navi dei blocchi di validazione di novembre 2024 e gennaio 2025, mai viste in training. Creato il ${D.creato}.</div>`;
   $("pannello").innerHTML = h;
 }
@@ -322,6 +332,24 @@ function grafici() {
     { y: m.soglia, colore: cssVar("--anomalia"), tratteggio: "4 3", spessore: 1.3 },
     { y: m.punt, colore: "#9aa0a6", spessore: 1, punti: i => colore(m.stato[i]) }],
     { ymin, ymax, tacche, etichetta: v => v });
+  const so = orizz(), vo = so ? m.orizz.filter(v => v != null) : [];
+  if (so && vo.length) {
+    $("grafOrizz").style.display = "";
+    $("notaOrizz").textContent = `Quanto il punto è lontano da dove il modello aspettava la nave ${so.minuti} minuti prima, ` +
+      `diviso per quanto era incerto: sotto la soglia rossa il punto è fuori rotta. Conta solo se ${so.minuti} minuti prima ` +
+      `la nave andava ad almeno ${so.sog_cancello} nodi (senza punti: non valutato).`;
+    const ym = Math.max(0, ...vo) + 5, yn = Math.min(Math.max(Math.min(...vo), 4 * so.soglia), 1.5 * so.soglia);
+    const p3 = (ym - yn) > 300 ? 100 : (ym - yn) > 120 ? 50 : 20, t3 = [];
+    for (let v = Math.ceil(yn / p3) * p3; v <= ym; v += p3) t3.push(v);
+    grafico($("grafOrizz"), sc.t, [
+      { y: sc.t.map(() => so.soglia), colore: cssVar("--anomalia"), tratteggio: "4 3", spessore: 1.3 },
+      { y: m.orizz, colore: "#9aa0a6", spessore: 1, punti: i => colore(m.stato[i]) }],
+      { ymin: yn, ymax: ym, tacche: t3, etichetta: v => v });
+  } else {
+    $("grafOrizz").style.display = "none";
+    $("notaOrizz").textContent = so ? "Nessun punto valutato su questa traccia: la nave andava sotto i " + so.sog_cancello + " nodi."
+                                    : "Questo modello non ha il punteggio a orizzonte (servono le feature dN e dE).";
+  }
   const xs = m.orig.map(r => sc.t[r]);
   const em = m.err.map(e => e[1] == null ? null : e[1] / 1000), er = m.err.map(e => e[4] == null ? null : e[4] / 1000);
   const top = Math.max(1, ...em.filter(v => v != null), ...er.filter(v => v != null));
