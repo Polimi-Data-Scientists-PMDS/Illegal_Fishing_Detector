@@ -29,16 +29,21 @@ Pipeline (tutto streaming su disco, RAM ~ pochi MB):
 Input  : dataset_pulito/<N>s/{training,validation}/aisdk-YYYY-MM-DD_clean_<N>s.csv
 Output : dataset_pulito/<N>s/{training,validation}/block_YYYY-MM-DD_to_YYYY-MM-DD_clean_<N>s.csv
 
-Checkpoint: i blocchi gia' uniti (file di output esistente) vengono saltati.
+Checkpoint: i blocchi gia' uniti (file di output esistente) vengono saltati
+(--rifai per rifarli, per esempio dopo aver ripulito i giorni con altri filtri).
 
-Uso:
-    python3 merge_ais.py            # cadenza base 30s
-    python3 merge_ais.py 60         # altra cadenza (dopo resample)
+Uso (dalla radice del repo):
+    python3 dataset_dnmk/locale/merge_ais.py                     # cadenza base 30s
+    python3 dataset_dnmk/locale/merge_ais.py --intervallo 30 --min-punti 32 --max-buco-giorni 2
+    python3 dataset_dnmk/locale/merge_ais.py --rifai             # rifa' anche i blocchi gia' uniti
+    python3 dataset_dnmk/locale/merge_ais.py --help              # tutte le opzioni
+Il comando di prima funziona ancora ("merge_ais.py 60").
 """
 
 import os
 import re
 import sys
+import argparse
 import glob
 import shutil
 import subprocess
@@ -46,7 +51,9 @@ import tempfile
 from datetime import datetime
 
 # ── Percorsi e Parametri ──────────────────────────────────────────────────────
-PULITO_DIR    = "/Users/wax/Desktop/ais_model/dataset_dnmk/dataset_pulito"
+# Cartella del repository (percorsi relativi: niente iCloud / Desktop)
+REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PULITO_DIR    = os.path.join(REPO_DIR, "dataset_dnmk", "dataset_pulito")
 INTERVAL      = 30
 MAX_GAP_DAYS  = 2          # tolleranza 1 giorno mancante dentro un periodo
 
@@ -76,15 +83,15 @@ def date_from_filename(path):
     return datetime.strptime(m.group(), "%Y-%m-%d").date()
 
 
-def build_blocks(files):
+def build_blocks(files, max_gap_days=MAX_GAP_DAYS):
     """Raggruppa i file (gia' ordinati per data) in blocchi di giorni con
-    gap <= MAX_GAP_DAYS. Un buco maggiore chiude il blocco e ne apre uno nuovo."""
+    gap <= max_gap_days. Un buco maggiore chiude il blocco e ne apre uno nuovo."""
     blocks = []
     current = [files[0]]
     prev = date_from_filename(files[0])
     for f in files[1:]:
         d = date_from_filename(f)
-        if (d - prev).days <= MAX_GAP_DAYS:
+        if (d - prev).days <= max_gap_days:
             current.append(f)
         else:
             blocks.append(current)
@@ -158,7 +165,7 @@ def filter_min_points(in_path, out_path, header, min_points):
     return kept_rows, kept_ships, dropped_ships
 
 
-def merge_block(block_files, out_path):
+def merge_block(block_files, out_path, min_points=MIN_POINTS_BLOCK):
     """Unisce un singolo blocco. Scrittura atomica: il file finale appare
     solo a operazione conclusa (rename atomico su POSIX)."""
     tmpdir = tempfile.mkdtemp(prefix="merge_sort_", dir=os.path.dirname(out_path))
@@ -177,9 +184,9 @@ def merge_block(block_files, out_path):
         # Libera disco appena possibile.
         os.remove(concat_path)
 
-        print(f"      [filter] MIN_POINTS_BLOCK={MIN_POINTS_BLOCK} + header → output")
+        print(f"      [filter] min {min_points} punti per nave + header → output")
         kept_rows, kept_ships, dropped_ships = filter_min_points(
-            sorted_path, out_tmp, OUT_COLS, MIN_POINTS_BLOCK,
+            sorted_path, out_tmp, OUT_COLS, min_points,
         )
         os.remove(sorted_path)
 
@@ -187,7 +194,7 @@ def merge_block(block_files, out_path):
         os.replace(out_tmp, out_path)
 
         print(f"      [done]   {kept_rows:>10,} righe, {kept_ships:>6,} navi "
-              f"(scartate {dropped_ships:,} navi < {MIN_POINTS_BLOCK} ping)")
+              f"(scartate {dropped_ships:,} navi < {min_points} ping)")
         return kept_rows
     finally:
         # Rimuovi eventuali residui se qualcosa e' fallito.
@@ -199,8 +206,9 @@ def merge_block(block_files, out_path):
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
-def merge_split(split, interval_sec):
-    folder = os.path.join(PULITO_DIR, f"{interval_sec}s", split)
+def merge_split(split, interval_sec, pulito_dir=PULITO_DIR, min_points=MIN_POINTS_BLOCK,
+                max_gap_days=MAX_GAP_DAYS, rifai=False):
+    folder = os.path.join(pulito_dir, f"{interval_sec}s", split)
     # Match SOLO i giornalieri (prefisso aisdk-), così i merged precedenti
     # non vengono mai riassorbiti se si rilancia lo script.
     pattern = os.path.join(folder, f"aisdk-*_clean_{interval_sec}s.csv")
@@ -215,8 +223,8 @@ def merge_split(split, interval_sec):
         return
 
     print(f"Trovati {len(files)} file giornalieri.")
-    blocks = build_blocks(files)
-    print(f"Individuati {len(blocks)} blocco/i (gap massimo {MAX_GAP_DAYS} giorni).")
+    blocks = build_blocks(files, max_gap_days)
+    print(f"Individuati {len(blocks)} blocco/i (gap massimo {max_gap_days} giorni).")
 
     for idx, block in enumerate(blocks, start=1):
         start = date_from_filename(block[0])
@@ -226,18 +234,39 @@ def merge_split(split, interval_sec):
 
         print(f"\n  [{idx}/{len(blocks)}] {start} → {end}  ({len(block)} giorni)")
 
-        if os.path.exists(out_path):
+        if os.path.exists(out_path) and not rifai:
             print(f"    [SKIP] esiste già: {out_name}")
             continue
 
-        merge_block(block, out_path)
+        merge_block(block, out_path, min_points)
         print(f"    [OK] → {out_name}")
 
 
-def main():
-    interval = int(sys.argv[1]) if len(sys.argv) > 1 else INTERVAL
+def parser_opzioni():
+    ap = argparse.ArgumentParser(
+        description="STEP 2.5 MARCS: unisce i giorni puliti in blocchi ordinati per (MMSI, Timestamp).")
+    ap.add_argument("cadenza", nargs="?", type=int, default=None,
+                    help="come --intervallo (forma vecchia: merge_ais.py 60)")
+    ap.add_argument("--intervallo", type=int, default=None,
+                    help=f"cadenza dei file da unire, in secondi (default {INTERVAL})")
+    ap.add_argument("--pulito", default=PULITO_DIR,
+                    help="cartella dei dati puliti (default dataset_dnmk/dataset_pulito)")
+    ap.add_argument("--min-punti", type=int, default=MIN_POINTS_BLOCK,
+                    help=f"navi con meno punti nel blocco escono (default {MIN_POINTS_BLOCK}, come seq_len)")
+    ap.add_argument("--max-buco-giorni", type=int, default=MAX_GAP_DAYS,
+                    help=f"due giorni con dati distanti al massimo tanti giorni stanno nello stesso blocco "
+                         f"(default {MAX_GAP_DAYS}: si tollera un giorno mancante)")
+    ap.add_argument("--rifai", action="store_true", help="rifa' anche i blocchi gia' uniti")
+    return ap
+
+
+def main(argv=None):
+    a = parser_opzioni().parse_args(argv)
+    if a.intervallo is not None and a.cadenza is not None and a.intervallo != a.cadenza:
+        raise SystemExit(f"cadenza indicata due volte con valori diversi: {a.cadenza} e {a.intervallo}")
+    interval = a.intervallo or a.cadenza or INTERVAL
     for split in SPLITS:
-        merge_split(split, interval)
+        merge_split(split, interval, a.pulito, a.min_punti, a.max_buco_giorni, a.rifai)
     print("\nMerge completato.")
 
 

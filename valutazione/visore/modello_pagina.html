@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MARCS visore</title>
+<!-- Modello della pagina: valutazione/visore_inferenza.py ci scrive dentro i dati (segnaposto nello script) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root {
+    --sfondo: #f6f7f9; --carta: #ffffff; --testo: #1f2328; --tenue: #5f6672; --bordo: #dde1e6;
+    --vero: #1f2328; --modello: #1a56db; --ventaglio: #8fb1ef; --regola: #e8710a;
+    --normale: #2e9e5b; --sospetto: #e0a800; --anomalia: #d9363e; --estremo: #8e1b6e;
+    --salto: #7b2fbe; --orm: #9aa0a6; --nongiud: #c4c7cc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--sfondo); color: var(--testo);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 16px;
+           background: var(--carta); border-bottom: 1px solid var(--bordo); }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 650; }
+  label { display: flex; gap: 6px; align-items: center; color: var(--tenue); font-size: 13px; }
+  select, button { font: inherit; color: var(--testo); background: var(--carta); border: 1px solid var(--bordo);
+                   border-radius: 6px; padding: 4px 8px; }
+  button { cursor: pointer; }
+  button:hover, select:hover { border-color: #aab2bd; }
+  #tracciaSel { max-width: 340px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; padding: 12px 16px; }
+  #mappa { height: 58vh; min-height: 380px; border-radius: 8px; border: 1px solid var(--bordo); }
+  aside { background: var(--carta); border: 1px solid var(--bordo); border-radius: 8px; padding: 12px 14px;
+          overflow-y: auto; max-height: calc(58vh + 34px); }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--tenue);
+             margin: 14px 0 6px; font-weight: 600; }
+  aside h2:first-child { margin-top: 0; }
+  .riga { display: flex; justify-content: space-between; gap: 8px; }
+  .riga span:first-child { color: var(--tenue); }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 3px 4px; border-bottom: 1px solid #eef0f3; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--tenue); font-weight: 500; font-size: 12px; }
+  td.meglio { font-weight: 700; }
+  .grafici { grid-column: 1 / -1; background: var(--carta); border: 1px solid var(--bordo); border-radius: 8px;
+             padding: 8px 12px 4px; }
+  .grafici h3 { font-size: 13px; margin: 4px 0 0; font-weight: 600; }
+  .grafici p { margin: 0; color: var(--tenue); font-size: 12px; }
+  svg.grafico { width: 100%; display: block; cursor: crosshair; }
+  #cursore { width: 100%; margin: 6px 0 2px; }
+  .legenda { display: grid; grid-template-columns: 1fr; gap: 3px; font-size: 12.5px; }
+  .legenda div { display: flex; align-items: center; gap: 7px; }
+  .pallino { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+  .linea { width: 22px; height: 0; border-top: 3px solid; display: inline-block; flex: none; }
+  .esito { padding: 6px 8px; border-radius: 6px; background: #f1f3f5; margin-top: 6px; }
+  .esito.si { background: #e7f5ec; } .esito.no { background: #fdecec; }
+  .nota { color: var(--tenue); font-size: 12px; margin-top: 6px; }
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; padding: 10px 16px; }
+    aside { max-height: none; }
+    #mappa { height: 50vh; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>MARCS · inferenza sulle tracce</h1>
+  <label>Traccia <select id="tracciaSel"></select></label>
+  <label>Modello <select id="modelloSel"></select></label>
+  <label>Test <select id="testSel"></select></label>
+  <label><input type="checkbox" id="ventaglioChk" checked> ventaglio</label>
+  <label title="La mappa si avvicina alla previsione quando sposti il punto di partenza"><input type="checkbox" id="seguiChk" checked> segui la previsione</label>
+  <button id="playBtn" title="Fa scorrere il punto di partenza (anche frecce ← →)">▶ Avvia</button>
+</header>
+<main>
+  <div>
+    <div id="mappa"></div>
+    <input type="range" id="cursore" min="0" max="0" value="0" aria-label="punto di partenza della previsione">
+  </div>
+  <aside id="pannello"></aside>
+  <section class="grafici">
+    <h3>Punteggio del modello, punto per punto</h3>
+    <p>Quanto il modello si aspettava ogni punto (ELBO): sotto la soglia rossa il punto è sospetto. Clic per spostare il punto di partenza.</p>
+    <svg class="grafico" id="grafPunt" height="190"></svg>
+    <h3>Errore della previsione a 1 ora</h3>
+    <p>Distanza fra la posizione prevista e quella vera un'ora dopo il punto di partenza: modello (blu) e regola "va dritta" (arancio).</p>
+    <svg class="grafico" id="grafErr" height="130"></svg>
+  </section>
+</main>
+<script>
+// Nello stampo (modello_pagina.html) i dati non ci sono: la pagina dice quale file aprire
+var __DATI__ = null;
+</script>
+<script>
+const D = __DATI__;
+if (!D) {
+  document.body.innerHTML = `<div style="max-width:620px;margin:80px auto;padding:24px 28px;background:#fff;border:1px solid #dde1e6;border-radius:10px;font-size:16px">
+    <h1 style="font-size:20px;margin:0 0 12px">Questa pagina è lo stampo vuoto</h1>
+    <p>Qui non ci sono dati: lo script <code>valutazione/visore_inferenza.py</code> li mette dentro e salva la pagina vera.</p>
+    <p>Apri <a href="visore_inferenza.html"><b>visore_inferenza.html</b></a>, nella stessa cartella.</p></div>`;
+  throw new Error("stampo senza dati: aprire visore_inferenza.html");
+}
+
+const COLORE = { o: "var(--normale)", s: "var(--sospetto)", a: "var(--anomalia)", e: "var(--estremo)",
+                 x: "var(--salto)", m: "var(--orm)", "-": "var(--nongiud)" };
+const NOME_STATO = { o: "normale", s: "sospetto (sotto la soglia)", a: "anomalia (tanti sospetti vicini)",
+                     e: "anomalia (punto estremo)", x: "salto impossibile", m: "ormeggiata, non giudicata",
+                     "-": "non giudicato (inizio traccia o dopo un buco)" };
+const NOME_TEST = { nessuna: "Traccia vera", salto: "Salto di 3 km a nord", velocita_incoerente: "Velocità falsa (+10 nodi)",
+                    giri_lenti: "Giri lenti (raggio 500 m, 3 nodi)", deviazione_90: "Virata di 90°" };
+const ANOMALI = new Set(["a", "e", "x"]);
+const R = 6371000, NODO = 0.514444;
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const colore = c => cssVar(COLORE[c].slice(4, -1));
+
+const stato = { ti: 0, modello: D.modelli[0], test: "nessuna", oi: 0, play: null };
+const $ = id => document.getElementById(id);
+
+// ---------- utilità ----------
+function ora(sc, i) {
+  const t0 = new Date(D.tracce[stato.ti].inizio.replace(" ", "T"));
+  const d = new Date(t0.getTime() + sc.t[i] * 1000);
+  const p = n => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+const km = m => m == null ? "–" : (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`);
+const mediana = v => { const a = v.filter(x => x != null).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
+function vaDritta(sc, i, tau) {
+  const d = Math.max(sc.sog[i], 0) * NODO * tau, h = sc.cog[i] * Math.PI / 180;
+  return [sc.lat[i] + (d * Math.cos(h) / R) * 180 / Math.PI,
+          sc.lon[i] + (d * Math.sin(h) / (R * Math.cos(sc.lat[i] * Math.PI / 180))) * 180 / Math.PI];
+}
+function interp(x, xs, ys) {
+  if (x <= xs[0]) return ys[0];
+  for (let k = 1; k < xs.length; k++) if (x <= xs[k]) return ys[k - 1] + (ys[k] - ys[k - 1]) * (x - xs[k - 1]) / (xs[k] - xs[k - 1]);
+  return null;
+}
+const scen = () => D.tracce[stato.ti].scenari[stato.test];
+const mod = () => scen().modelli[stato.modello];
+// previsioni salvate in base64 (interi a 16 bit): si decodificano la prima volta che servono
+function dec(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Int16Array(u.buffer); }
+function prev(m) {
+  if (!m._d) m._d = { pla: dec(m.pla), plo: dec(m.plo), pt: dec(m.pt), vla: dec(m.vla), vlo: dec(m.vlo) };
+  return m._d;
+}
+
+// ---------- mappa ----------
+const mappa = L.map("mappa", { preferCanvas: true, zoomSnap: 0.5 });
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+  maxZoom: 16, attribution: "Mappa © Esri, HERE, Garmin, © OpenStreetMap contributors" }).addTo(mappa);
+const gTutte = L.layerGroup().addTo(mappa), gTraccia = L.layerGroup().addTo(mappa), gPrev = L.layerGroup().addTo(mappa);
+
+D.tracce.forEach((tr, i) => {
+  const sc = tr.scenari.nessuna;
+  L.polyline(sc.lat.map((v, k) => [v, sc.lon[k]]), { color: "#7d8590", weight: 1.5, opacity: 0.45 })
+    .bindTooltip(`Traccia ${i + 1}: ${tr.tipo}, ${tr.ore} h`).on("click", () => { $("tracciaSel").value = i; cambiaTraccia(i); })
+    .addTo(gTutte);
+});
+
+function disegnaTraccia(adatta) {
+  gTraccia.clearLayers();
+  const sc = scen(), m = mod(), n = sc.lat.length;
+  if (sc.i0 != null) {          // com'era la strada senza anomalia
+    const v = D.tracce[stato.ti].scenari.nessuna;
+    L.polyline(v.lat.slice(sc.i0 - 1, n).map((x, k) => [x, v.lon[sc.i0 - 1 + k]]),
+      { color: "#7d8590", weight: 2, dashArray: "4 5", opacity: 0.8 }).bindTooltip("strada vera senza anomalia").addTo(gTraccia);
+  }
+  L.polyline(sc.lat.map((v, k) => [v, sc.lon[k]]), { color: "#5f6672", weight: 2.2, opacity: 0.85 }).addTo(gTraccia);
+  for (let i = 0; i < n; i++) {
+    const c = m.stato[i], grande = ANOMALI.has(c) || c === "s";
+    L.circleMarker([sc.lat[i], sc.lon[i]], { radius: grande ? 4.5 : 3, weight: grande ? 1 : 0, color: "#fff",
+      fillColor: colore(c), fillOpacity: 0.95 })
+      .bindTooltip(() => `punto ${i} · ${ora(sc, i)}<br>SOG ${sc.sog[i]} nodi · COG ${sc.cog[i]}°<br>` +
+        `punteggio ${m.punt[i] ?? "–"} · soglia ${m.soglia[i] ?? "–"}<br><b>${NOME_STATO[c]}</b>`)
+      .on("click", () => vaiAlPunto(i)).addTo(gTraccia);
+  }
+  if (sc.i0 != null) L.circleMarker([sc.lat[sc.i0], sc.lon[sc.i0]], { radius: 11, color: cssVar("--anomalia"), weight: 2.5,
+      dashArray: "3 3", fill: false }).bindTooltip(`inizio anomalia: ${NOME_TEST[stato.test]}`).addTo(gTraccia);
+  if (adatta) mappa.fitBounds(L.latLngBounds(sc.lat.map((v, k) => [v, sc.lon[k]])).pad(0.15));
+}
+
+function disegnaPrevisione(segui) {
+  gPrev.clearLayers();
+  const sc = scen(), m = mod();
+  if (!m.orig.length) return;
+  const k = stato.oi, r = m.orig[k], la0 = sc.lat[r], lo0 = sc.lon[r], S = D.scala, N = D.n_futuro, V = D.n_ventaglio;
+  const P = prev(m), passi = [...Array(N).keys()];
+  // strada vera nelle 2 ore dopo
+  const vera = [[la0, lo0]];
+  for (let i = r + 1; i < sc.lat.length && sc.t[i] - sc.t[r] <= 7200 + 1; i++) {
+    if (sc.t[i] - sc.t[i - 1] > 3600) break;
+    vera.push([sc.lat[i], sc.lon[i]]);
+  }
+  L.polyline(vera, { color: cssVar("--vero"), weight: 5, opacity: 0.55 }).bindTooltip("strada vera (2 ore dopo)").addTo(gPrev);
+  if ($("ventaglioChk").checked) for (let j = 0; j < V; j++) {
+    const b = (k * V + j) * N;
+    L.polyline([[la0, lo0], ...passi.map(q => [la0 + P.vla[b + q] / S, lo0 + P.vlo[b + q] / S])],
+      { color: cssVar("--ventaglio"), weight: 1.3, opacity: 0.8 }).bindTooltip("una delle traiettorie estratte dal modello").addTo(gPrev);
+  }
+  const cen = [[la0, lo0], ...passi.map(q => [la0 + P.pla[k * N + q] / S, lo0 + P.plo[k * N + q] / S])];
+  L.polyline(cen, { color: cssVar("--modello"), weight: 3.5 }).bindTooltip("previsione del modello (traiettoria centrale)").addTo(gPrev);
+  const regola = [[la0, lo0], vaDritta(sc, r, 7200)];
+  L.polyline(regola, { color: cssVar("--regola"), weight: 3, dashArray: "7 6" }).bindTooltip('regola "va dritta"').addTo(gPrev);
+  // dove sono vero, modello e regola a 30 min, 1 h, 2 h
+  const tm = [0, ...passi.map(q => P.pt[k * N + q] * 10)];
+  D.orizzonti_s.forEach((tau, q) => {
+    const raggio = [3.5, 5, 6.5][q];
+    const tv = sc.t[r] + tau, idx = sc.t.findIndex(x => x >= tv);
+    if (idx > 0 && sc.t[idx] - sc.t[idx - 1] <= 3600 && idx <= r + 40) {
+      const f = (tv - sc.t[idx - 1]) / (sc.t[idx] - sc.t[idx - 1]);
+      const p = [sc.lat[idx - 1] + f * (sc.lat[idx] - sc.lat[idx - 1]), sc.lon[idx - 1] + f * (sc.lon[idx] - sc.lon[idx - 1])];
+      L.circleMarker(p, { radius: raggio, color: cssVar("--vero"), weight: 2, fillColor: "#fff", fillOpacity: 1 }).addTo(gPrev);
+    }
+    const la = interp(tau, tm, cen.map(c => c[0])), lo = interp(tau, tm, cen.map(c => c[1]));
+    if (la != null) L.circleMarker([la, lo], { radius: raggio, color: cssVar("--modello"), weight: 2, fillColor: "#fff", fillOpacity: 1 }).addTo(gPrev);
+    L.circleMarker(vaDritta(sc, r, tau), { radius: raggio, color: cssVar("--regola"), weight: 2, fillColor: "#fff", fillOpacity: 1 }).addTo(gPrev);
+  });
+  L.circleMarker([la0, lo0], { radius: 8, color: "#111", weight: 2.5, fillColor: "#fff", fillOpacity: 1 })
+    .bindTooltip(`punto di partenza (${r})`).addTo(gPrev);
+  if (segui && $("seguiChk").checked)
+    mappa.fitBounds(L.latLngBounds([...vera, ...cen, ...regola]).pad(0.25), { maxZoom: 14, animate: !stato.play });
+}
+
+// ---------- pannello ----------
+function pannello() {
+  const tr = D.tracce[stato.ti], sc = scen(), m = mod(), n = sc.lat.length;
+  const conta = c => [...m.stato].filter(x => c.includes(x)).length;
+  let h = `<h2>Traccia ${stato.ti + 1}</h2>
+    <div class="riga"><span>nave (MMSI)</span><span>${tr.mmsi}</span></div>
+    <div class="riga"><span>inizio</span><span>${tr.inizio.slice(0, 16)}</span></div>
+    <div class="riga"><span>durata · punti</span><span>${tr.ore} h · ${D.tracce[stato.ti].scenari.nessuna.lat.length}</span></div>
+    <div class="riga"><span>velocità mediana</span><span>${tr.sog_mediana} nodi (${tr.tipo})</span></div>
+    <h2>Rilevamento (${stato.modello})</h2>
+    <div class="riga"><span>punti anomali</span><span>${conta("aex")} su ${n}</span></div>
+    <div class="riga"><span>· di cui estremi / salti</span><span>${conta("e")} / ${conta("x")}</span></div>
+    <div class="riga"><span>punti sospetti</span><span>${conta("s")}</span></div>`;
+  if (sc.i0 != null) {
+    const prima = [...m.stato.slice(0, sc.i0)].filter(c => ANOMALI.has(c)).length;
+    const k = [...m.stato].findIndex((c, i) => i >= sc.i0 && ANOMALI.has(c));
+    h += k >= 0
+      ? `<div class="esito si">Anomalia inserita al punto ${sc.i0}: <b>trovata</b> dopo ${Math.round((sc.t[k] - sc.t[sc.i0]) / 60)} min (punto ${k}).</div>`
+      : `<div class="esito no">Anomalia inserita al punto ${sc.i0}: <b>non trovata</b> nelle 3 ore dopo.</div>`;
+    if (prima) h += `<div class="nota">${prima} punti anomali anche prima dell'anomalia (falsi allarmi).</div>`;
+  }
+  if (m.orig.length) {
+    const k = stato.oi, r = m.orig[k], e = m.err[k];
+    const cella = (a, b) => a == null ? "<td>–</td>" : `<td class="${b != null && a < b ? "meglio" : ""}">${km(a)}</td>`;
+    h += `<h2>Previsione dal punto ${r}</h2>
+      <div class="riga"><span>ora</span><span>${ora(sc, r)}</span></div>
+      <div class="riga"><span>SOG · COG</span><span>${sc.sog[r]} nodi · ${sc.cog[r]}°</span></div>
+      <div class="riga"><span>punteggio · soglia</span><span>${m.punt[r] ?? "–"} · ${m.soglia[r] ?? "–"}</span></div>
+      <div class="riga"><span>stato del punto</span><span style="color:${colore(m.stato[r])};font-weight:600">${NOME_STATO[m.stato[r]].split(" (")[0]}</span></div>
+      <table><tr><th>errore</th><th>30 min</th><th>1 h</th><th>2 h</th></tr>
+      <tr><td style="color:var(--modello)">modello</td>${cella(e[0], e[3])}${cella(e[1], e[4])}${cella(e[2], e[5])}</tr>
+      <tr><td style="color:var(--regola)">va dritta</td>${cella(e[3], e[0])}${cella(e[4], e[1])}${cella(e[5], e[2])}</tr></table>`;
+    const e1m = m.err.map(x => x[1]), e1r = m.err.map(x => x[4]);
+    const ok = m.err.filter(x => x[1] != null && x[4] != null);
+    h += `<h2>Su tutta la traccia (errore a 1 h)</h2>
+      <div class="riga"><span>mediana modello</span><span>${km(mediana(e1m))}</span></div>
+      <div class="riga"><span>mediana va dritta</span><span>${km(mediana(e1r))}</span></div>
+      <div class="riga"><span>modello meglio della regola</span><span>${ok.length ? Math.round(100 * ok.filter(x => x[1] < x[4]).length / ok.length) : "–"}%</span></div>`;
+  } else h += `<h2>Previsione</h2><div class="nota">Nessun punto di partenza con abbastanza storia.</div>`;
+  h += `<h2>Legenda</h2><div class="legenda">
+    <div><span class="linea" style="border-color:var(--vero);opacity:.6"></span>strada vera nelle 2 ore dopo</div>
+    <div><span class="linea" style="border-color:var(--modello)"></span>previsione del modello</div>
+    <div><span class="linea" style="border-color:var(--ventaglio)"></span>altre traiettorie possibili (ventaglio)</div>
+    <div><span class="linea" style="border-color:var(--regola);border-top-style:dashed"></span>regola "va dritta" (stessa SOG e COG)</div>
+    <div class="nota" style="margin:2px 0">cerchietti: posizioni a 30 min, 1 h, 2 h (più grandi = più lontano)</div>
+    ${["o", "s", "a", "e", "x", "m", "-"].map(c => `<div><span class="pallino" style="background:${colore(c)}"></span>${NOME_STATO[c]}</div>`).join("")}
+    </div><div class="nota">Previsione da un punto ogni 10 minuti, con la storia letta dal modello. Dati: navi dei blocchi di validazione di novembre 2024 e gennaio 2025, mai viste in training. Creato il ${D.creato}.</div>`;
+  $("pannello").innerHTML = h;
+}
+
+// ---------- grafici ----------
+function svgEl(tag, attr) { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attr) e.setAttribute(k, attr[k]); return e; }
+
+function grafico(svg, xs, serie, opz) {
+  svg.innerHTML = "";
+  const W = svg.clientWidth || 800, H = +svg.getAttribute("height"), ml = 46, mr = 10, mt = 8, mb = 20;
+  const sc = scen(), x0 = sc.t[0], x1 = sc.t[sc.t.length - 1] || 1;
+  const X = t => ml + (t - x0) / (x1 - x0) * (W - ml - mr);
+  const Y = v => mt + (opz.ymax - Math.max(v, opz.ymin)) / (opz.ymax - opz.ymin) * (H - mt - mb);
+  if (sc.i0 != null) svg.appendChild(svgEl("rect", { x: X(sc.t[sc.i0]), y: mt, width: W - mr - X(sc.t[sc.i0]), height: H - mt - mb, fill: "#d9363e", opacity: 0.07 }));
+  // griglia e assi
+  opz.tacche.forEach(v => {
+    svg.appendChild(svgEl("line", { x1: ml, x2: W - mr, y1: Y(v), y2: Y(v), stroke: "#eef0f3" }));
+    const t = svgEl("text", { x: ml - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#5f6672" }); t.textContent = opz.etichetta(v); svg.appendChild(t);
+  });
+  for (let h = 0; h * 3600 <= x1 - x0; h += (x1 - x0 > 14 * 3600 ? 4 : 2)) {
+    const t = svgEl("text", { x: X(x0 + h * 3600), y: H - 5, "text-anchor": "middle", "font-size": 11, fill: "#5f6672" }); t.textContent = `${h} h`; svg.appendChild(t);
+  }
+  serie.forEach(s => {
+    let d = "", su = false;
+    s.y.forEach((v, i) => { if (v == null) { su = false; return; } d += `${su ? "L" : "M"}${X(xs[i]).toFixed(1)},${Y(v).toFixed(1)}`; su = true; });
+    svg.appendChild(svgEl("path", { d, fill: "none", stroke: s.colore, "stroke-width": s.spessore || 1.5, "stroke-dasharray": s.tratteggio || "" }));
+    if (s.punti) s.y.forEach((v, i) => {
+      if (v == null) return;
+      const fuori = v < opz.ymin;
+      svg.appendChild(fuori ? svgEl("path", { d: `M${X(xs[i]) - 3.5},${Y(v) - 5}h7l-3.5,6z`, fill: s.punti(i) })
+                             : svgEl("circle", { cx: X(xs[i]), cy: Y(v), r: 2.4, fill: s.punti(i) }));
+    });
+  });
+  const m = mod();
+  if (m.orig.length) {
+    const xc = X(sc.t[m.orig[stato.oi]]);
+    svg.appendChild(svgEl("line", { x1: xc, x2: xc, y1: mt, y2: H - mb, stroke: "#111", "stroke-width": 1.2 }));
+  }
+  svg.onclick = ev => {
+    const r = svg.getBoundingClientRect(), t = x0 + (ev.clientX - r.left - ml) / (W - ml - mr) * (x1 - x0);
+    const i = sc.t.findIndex(v => v >= t); vaiAlPunto(i < 0 ? sc.t.length - 1 : i);
+  };
+}
+
+function grafici() {
+  const sc = scen(), m = mod();
+  const val = m.punt.filter(v => v != null), sg = m.soglia.filter(v => v != null);
+  const ymax = Math.max(...val, ...sg) + 3;
+  const ymin = Math.min(Math.max(Math.min(...val), Math.min(...sg) - 45), Math.min(...sg) - 5);
+  const passo = (ymax - ymin) > 120 ? 50 : (ymax - ymin) > 50 ? 20 : 10;
+  const tacche = []; for (let v = Math.ceil(ymin / passo) * passo; v <= ymax; v += passo) tacche.push(v);
+  grafico($("grafPunt"), sc.t, [
+    { y: m.soglia, colore: cssVar("--anomalia"), tratteggio: "4 3", spessore: 1.3 },
+    { y: m.punt, colore: "#9aa0a6", spessore: 1, punti: i => colore(m.stato[i]) }],
+    { ymin, ymax, tacche, etichetta: v => v });
+  const xs = m.orig.map(r => sc.t[r]);
+  const em = m.err.map(e => e[1] == null ? null : e[1] / 1000), er = m.err.map(e => e[4] == null ? null : e[4] / 1000);
+  const top = Math.max(1, ...em.filter(v => v != null), ...er.filter(v => v != null));
+  const p2 = top > 20 ? 10 : top > 8 ? 4 : top > 3 ? 1 : 0.5, t2 = []; for (let v = 0; v <= top; v += p2) t2.push(v);
+  grafico($("grafErr"), xs, [{ y: er, colore: cssVar("--regola"), spessore: 1.6 }, { y: em, colore: cssVar("--modello"), spessore: 1.8 }],
+    { ymin: 0, ymax: top * 1.05, tacche: t2, etichetta: v => `${v} km` });
+}
+
+// ---------- comandi ----------
+function aggiornaCursore() {
+  const m = mod(); $("cursore").max = Math.max(0, m.orig.length - 1); $("cursore").value = stato.oi;
+}
+function aggiorna(adatta, segui) { disegnaTraccia(adatta); aggiornaPunto(segui); }
+function aggiornaPunto(segui = true) { aggiornaCursore(); disegnaPrevisione(segui); pannello(); grafici(); }
+function vaiAlPunto(i) {
+  const o = mod().orig; if (!o.length) return;
+  let k = o.findIndex(r => r >= i); if (k < 0) k = o.length - 1;
+  stato.oi = k; aggiornaPunto();
+}
+function tieniPunto(f) {      // cambiando modello o test resta sullo stesso punto della traccia
+  const o = mod().orig, r = o.length ? o[stato.oi] : 0; f(); const n = mod().orig;
+  stato.oi = Math.max(0, n.findIndex(x => x >= r)); if (stato.oi >= n.length) stato.oi = Math.max(0, n.length - 1);
+}
+function cambiaTraccia(i) {
+  stato.ti = +i; const o = mod().orig;
+  stato.oi = 0; aggiorna(true, false);
+}
+D.tracce.forEach((tr, i) => $("tracciaSel").add(new Option(`${i + 1}. ${tr.tipo}, ${tr.ore} h, ${tr.sog_mediana} nodi · ${tr.inizio.slice(0, 10)}`, i)));
+D.modelli.forEach(m => $("modelloSel").add(new Option(`${m} (${D.pesi[m]})`, m)));
+D.test.forEach(t => $("testSel").add(new Option(NOME_TEST[t], t)));
+$("tracciaSel").onchange = e => cambiaTraccia(e.target.value);
+$("modelloSel").onchange = e => { tieniPunto(() => stato.modello = e.target.value); aggiorna(false, false); };
+$("testSel").onchange = e => {
+  stato.test = e.target.value; const sc = scen(), o = mod().orig;
+  stato.oi = sc.i0 == null ? 0 : Math.max(0, o.findIndex(r => r >= sc.i0 - 2));
+  aggiorna(sc.i0 == null || !$("seguiChk").checked, sc.i0 != null);
+};
+$("ventaglioChk").onchange = () => disegnaPrevisione(false);
+$("cursore").oninput = e => { stato.oi = +e.target.value; aggiornaPunto(); };
+function ferma() { clearInterval(stato.play); stato.play = null; $("playBtn").textContent = "▶ Avvia"; }
+$("playBtn").onclick = () => {
+  if (stato.play) return ferma();
+  $("playBtn").textContent = "❚❚ Ferma";
+  stato.play = setInterval(() => { if (stato.oi >= mod().orig.length - 1) return ferma(); stato.oi++; aggiornaPunto(); }, 250);
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.key === "ArrowRight") { stato.oi = Math.min(stato.oi + 1, mod().orig.length - 1); aggiornaPunto(); }
+  if (e.key === "ArrowLeft") { stato.oi = Math.max(stato.oi - 1, 0); aggiornaPunto(); }
+});
+window.addEventListener("resize", grafici);
+cambiaTraccia(0);
+</script>
+</body>
+</html>

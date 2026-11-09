@@ -1,6 +1,7 @@
 """MARCS — Training in locale (pipeline CSV, no SQLite).
 
-Versione locale di MARCS_colab.ipynb. Stesse funzioni dati + stesso modello.
+Versione locale di MARCS_colab.ipynb. Stesse funzioni dati + stesso modello
+(i blocchi "# === [notebook: ...] ===" sono copiati uguali nelle celle del notebook).
 Cambia solo: niente mount Drive, niente !pip install, path locali.
 """
 
@@ -33,23 +34,71 @@ print("GPU available:", tf.config.list_physical_devices("GPU"))
 
 CADENCE_SEC = 300   # 30 / 60 / 90 / 120 / 150 / 180 / 210 / 240 / 270 / 300
 
+# Versione del modello: i checkpoint vanno in <cadenza>s_<MODEL_TAG>.
+# Il modello v1 (6 feature, senza filtro ormeggio) resta in <cadenza>s, il v2
+# (senza filtro dei salti impossibili) in <cadenza>s_v2.
+MODEL_TAG = "v3"
+
 # Filtro temporale: scarta delta_t > 1h sia nelle statistiche di normalizzazione
 # sia nella costruzione sequenze. Tenerli coerenti: se metti dt grande nello
 # std-calc e poi filtri a 3600 in build_sequences, le stats vengono dominate
 # dai gap notturni / AIS spento e la feature delta_t collassa a ~0 dopo z-score.
 MAX_DELTA_T_SECONDS = 3600
 
-DATASET_BASE    = "/Users/wax/Desktop/ais_model/dataset_dnmk/dataset_pulito"
-CHECKPOINT_BASE = "/Users/wax/Desktop/ais_model/training/checkpoints"
+# Navi ormeggiate (fix v2): una finestra e' "ormeggiata" se tutti i punti stanno
+# entro MOORED_RADIUS_M metri dalla posizione mediana e la SOG resta sempre sotto
+# MOORED_SOG_MAX nodi. Queste finestre escono da training/statistiche/validazione.
+# Le navi all'ancora girano attorno all'ancora per decine-centinaia di metri e restano.
+# (Blocco di marzo: l'89% delle finestre lente sta entro 20 m con SOG 0, e sono porti.)
+MOORED_RADIUS_M = 30.0
+MOORED_SOG_MAX  = 0.5
+
+# Salti impossibili (fix v3): errori AIS in cui un punto salta a centinaia di km e
+# 5 minuti dopo la nave e' di nuovo dov'era. Se per arrivare a un punto e ripartire
+# la nave avrebbe dovuto superare V_MAX_IMPLICITA_NODI (velocita' calcolata dalle
+# posizioni, non quella dichiarata), il punto si toglie (punti_impossibili); se il
+# salto resta (la nave non torna), nel training la finestra si scarta come per i buchi.
+# 50 nodi come SOG_MAX della pulizia (dataset_dnmk/locale/clean_ais.py): fra 35 e 40
+# nodi ci sono traghetti veloci veri (la SOG dichiarata coincide nel 96% dei passi),
+# sopra 50 la SOG dichiarata non coincide quasi mai. Nel training v2 erano lo 0,018%
+# dei passi, ma facevano i picchi di loss e gonfiavano la std di dN/dE (2,2-3 km
+# invece di 1 km).
+V_MAX_IMPLICITA_NODI = 50.0
+NODO_MS = 1852.0 / 3600.0
+
+EARTH_RADIUS_M = 6_371_000.0
+
+# Cartella del repository (percorsi relativi: niente iCloud / Desktop)
+REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DATASET_BASE    = os.path.join(REPO_DIR, "dataset_dnmk", "dataset_pulito")
+CHECKPOINT_BASE = os.path.join(REPO_DIR, "training", "checkpoints")
 
 CSV_INPUT_DIR  = f"{DATASET_BASE}/{CADENCE_SEC}s/training"
-CHECKPOINT_DIR = f"{CHECKPOINT_BASE}/{CADENCE_SEC}s"
+CSV_VALID_DIR  = f"{DATASET_BASE}/{CADENCE_SEC}s/validation"
+CHECKPOINT_DIR = f"{CHECKPOINT_BASE}/{CADENCE_SEC}s_{MODEL_TAG}"
 WEIGHTS_DIR    = f"{CHECKPOINT_DIR}/weights"
 STATS_PATH     = f"{CHECKPOINT_DIR}/normalization_stats.json"
+CONFIG_PATH    = f"{CHECKPOINT_DIR}/config.json"
 NPY_PATH       = f"{CHECKPOINT_DIR}/sequences.npz"
+NPY_VALID_PATH = f"{CHECKPOINT_DIR}/sequences_validation.npz"
 LOG_PATH       = f"{CHECKPOINT_DIR}/training_log.csv"
 
-FEATURE_ORDER  = ["Latitude", "Longitude", "SOG", "COG_sin", "COG_cos", "delta_t"]
+# v2: oltre alla posizione assoluta, lo spostamento dal punto prima (metri verso
+# nord dN e verso est dE). La posizione assoluta normalizzata su tutta la Danimarca
+# non vede errori di 1 km; lo spostamento in 5 minuti ha scala ~1 km.
+FEATURE_ORDER  = ["Latitude", "Longitude", "dN", "dE", "SOG", "COG_sin", "COG_cos", "delta_t"]
+FEATURE_ORDER_V1 = ["Latitude", "Longitude", "SOG", "COG_sin", "COG_cos", "delta_t"]
+
+# Pavimento della deviazione standard del generativo, in unita' fisiche
+# (metri per Lat/Lon/dN/dE, nodi per SOG, secondi per delta_t). Si converte in
+# unita' normalizzate con le statistiche (sigma_floor_normalized).
+SIGMA_FLOOR_PHYS = {
+    "Latitude": 500.0, "Longitude": 500.0,   # "in che zona": scala ~1 km
+    "dN": 10.0, "dE": 10.0,                  # movimento fine: rumore GPS
+    "SOG": 0.1,                              # risoluzione del dato (1 decimale)
+    "COG_sin": 0.01, "COG_cos": 0.01,
+    "delta_t": 5.0,
+}
 
 os.makedirs(CHECKPOINT_DIR, exist_ok=True)
 os.makedirs(WEIGHTS_DIR,    exist_ok=True)
@@ -58,10 +107,10 @@ os.makedirs(WEIGHTS_DIR,    exist_ok=True)
 # ============================================================
 # Config modello
 # ============================================================
-# === [cella 9 del notebook] ===
+# === [notebook: Config] ===
 @dataclass
 class Config:
-    data_dim: int = 6
+    data_dim: int = len(FEATURE_ORDER)
     seq_len: int = 32
     batch_size: int = 32
     latent_size: int = 32
@@ -72,18 +121,27 @@ class Config:
     generative_class: str = "normal"
     learning_rate: float = 1e-4
     beta: float = 1.0
-    grad_clip_norm: float = 5.0
-    epochs: int = 40
+    grad_clip_norm: float = 5.0        # v2: clipping GLOBALE (tf.clip_by_global_norm)
+    epochs: int = 40                   # massimo: c'e' lo stop anticipato
+    early_stop_patience: int = 6       # epoche senza miglioramento in validazione -> stop
+    lr_patience: int = 3               # epoche senza miglioramento -> learning rate / 2
+    lr_min: float = 1e-5
+    val_batch_size: int = 512
+    latent_sigma_min: float = 1e-4     # prior / posterior (il generativo usa SIGMA_FLOOR_PHYS)
     print_every: int = 50
     seed: int = 42
     chunksize: int = 5_000_000
+    # v4/v5 (esperimenti): None come v1-v3; "dritta" = il generativo parte dalla regola "va dritta"
+    # (VRNNCell.media_base) e la rete impara solo la correzione; "dritta_tempo" = come "dritta",
+    # ma con il tempo vero del punto nuovo (VRNNCell.generativa)
+    base_generativa: str = None
 
 
 cfg = Config()
 tf.random.set_seed(cfg.seed)
 np.random.seed(cfg.seed)
 
-# === [cella 11 del notebook] ===
+# === [notebook: feature, ormeggio, statistiche] ===
 DTYPE_MAP = {
     "MMSI": "int64", "Latitude": "float32",
     "Longitude": "float32", "SOG": "float32", "COG": "float32",
@@ -103,9 +161,136 @@ def build_features_for_chunk(df):
     df["COG_sin"] = np.sin(rad).astype("float32")
     df["COG_cos"] = np.cos(rad).astype("float32")
     df["delta_t"] = df["Timestamp"].diff().dt.total_seconds().fillna(0.0).astype("float32")
+    # v2: spostamento dal punto prima, in metri (nord, est). Primo punto: 0, come delta_t.
+    lat_r = np.deg2rad(pd.to_numeric(df["Latitude"],  errors="coerce").to_numpy(dtype="float64"))
+    lon_r = np.deg2rad(pd.to_numeric(df["Longitude"], errors="coerce").to_numpy(dtype="float64"))
+    lat_prev = np.concatenate([lat_r[:1], lat_r[:-1]])
+    lon_prev = np.concatenate([lon_r[:1], lon_r[:-1]])
+    df["dN"] = ((lat_r - lat_prev) * EARTH_RADIUS_M).astype("float32")
+    df["dE"] = ((lon_r - lon_prev) * EARTH_RADIUS_M * np.cos(0.5 * (lat_r + lat_prev))).astype("float32")
     df["Latitude"]  = pd.to_numeric(df["Latitude"],  errors="coerce").astype("float32")
     df["Longitude"] = pd.to_numeric(df["Longitude"], errors="coerce").astype("float32")
     return df
+
+
+def is_moored(lat_deg, lon_deg, sog_kn, radius_m=MOORED_RADIUS_M, sog_max=MOORED_SOG_MAX):
+    """True se nella finestra la nave e' ormeggiata: tutti i punti entro radius_m
+    metri dalla posizione mediana e SOG sempre sotto sog_max nodi."""
+    lat = np.asarray(lat_deg, dtype="float64")
+    lon = np.asarray(lon_deg, dtype="float64")
+    sog = np.asarray(sog_kn,  dtype="float64")
+    if lat.size == 0:
+        return False
+    lat0, lon0 = np.median(lat), np.median(lon)
+    dn = np.deg2rad(lat - lat0) * EARTH_RADIUS_M
+    de = np.deg2rad(lon - lon0) * EARTH_RADIUS_M * np.cos(np.deg2rad(lat0))
+    return bool(np.sqrt(dn ** 2 + de ** 2).max() < radius_m and np.nanmax(sog) < sog_max)
+
+
+def velocita_fra_punti_nodi(lat1, lon1, t1, lat2, lon2, t2):
+    """Velocita' in nodi per andare dal punto 1 al punto 2 nel tempo fra i due (gradi,
+    secondi; stessa approssimazione di dN/dE). Tempo minimo 1 s."""
+    la1, lo1, la2, lo2 = (np.deg2rad(np.asarray(a, dtype="float64")) for a in (lat1, lon1, lat2, lon2))
+    dn = (la2 - la1) * EARTH_RADIUS_M
+    de = (lo2 - lo1) * EARTH_RADIUS_M * np.cos(0.5 * (la1 + la2))
+    dt = np.maximum(np.asarray(t2, dtype="float64") - np.asarray(t1, dtype="float64"), 1.0)
+    return np.hypot(dn, de) / dt / NODO_MS
+
+
+def punti_impossibili(lat_deg, lon_deg, t_s, v_max_kn=V_MAX_IMPLICITA_NODI):
+    """Punti di UNA nave, in ordine di tempo, da togliere perche' impossibili (True =
+    da togliere). Un punto e' impossibile se per arrivarci e per ripartire la nave
+    avrebbe dovuto superare v_max_kn nodi, mentre i suoi due vicini sono coerenti fra
+    loro (errore AIS: un punto salta lontano e la nave torna dov'era). Il primo e
+    l'ultimo punto hanno un vicino solo: basta il loro passo, se il passo dopo (o prima)
+    e' normale. Si ripete finche' ne trova.
+    Non si tocca: un salto senza ritorno (la nave resta di la') e due candidati vicini
+    (es. due navi con lo stesso MMSI che si alternano), perche' non si sa quale togliere."""
+    lat = np.asarray(lat_deg, dtype="float64")
+    lon = np.asarray(lon_deg, dtype="float64")
+    t = np.asarray(t_s, dtype="float64")
+    togli = np.zeros(lat.size, dtype=bool)
+    while True:
+        idx = np.flatnonzero(~togli)
+        n = idx.size
+        if n < 3:
+            break
+        a, b = idx[:-1], idx[1:]
+        veloce = velocita_fra_punti_nodi(lat[a], lon[a], t[a], lat[b], lon[b], t[b]) > v_max_kn
+        a2, b2 = idx[:-2], idx[2:]
+        senza = velocita_fra_punti_nodi(lat[a2], lon[a2], t[a2], lat[b2], lon[b2], t[b2]) <= v_max_kn
+        cand = np.zeros(n, dtype=bool)
+        cand[1:-1] = veloce[:-1] & veloce[1:] & senza
+        cand[0] = veloce[0] & ~veloce[1]
+        cand[-1] = veloce[-1] & ~veloce[-2]
+        vicino = np.zeros(n, dtype=bool)
+        vicino[1:] |= cand[:-1]
+        vicino[:-1] |= cand[1:]
+        cand &= ~vicino
+        if not cand.any():
+            break
+        togli[idx[cand]] = True
+    return togli
+
+
+def maschera_punti_impossibili(df, v_max_kn=V_MAX_IMPLICITA_NODI):
+    """punti_impossibili sulle colonne Latitude, Longitude, Timestamp di un DataFrame di
+    UNA nave ordinato per tempo. v_max_kn None: nessun punto tolto."""
+    if v_max_kn is None or len(df) < 3:
+        return np.zeros(len(df), dtype=bool)
+    ts = pd.to_datetime(df["Timestamp"])
+    t_s = (ts - ts.iloc[0]).dt.total_seconds().to_numpy()
+    return punti_impossibili(df["Latitude"].to_numpy(), df["Longitude"].to_numpy(), t_s, v_max_kn)
+
+
+# Feature misurate dal punto prima: al primo punto della finestra valgono 0 per
+# costruzione e restano fuori dalle statistiche.
+FEATURES_FROM_PREVIOUS = ("dN", "dE", "delta_t")
+
+
+def compute_stats_from_sequences(x_raw, mask, feature_order):
+    """Media/std di ogni feature sui punti validi (mask=1) delle sequenze tenute.
+    Per le feature misurate dal punto prima si escludono i primi punti (t=0)."""
+    stats = {}
+    valid = mask > 0
+    valid_from_prev = valid.copy()
+    valid_from_prev[:, 0] = False
+    for j, f in enumerate(feature_order):
+        sel = valid_from_prev if f in FEATURES_FROM_PREVIOUS else valid
+        vals = x_raw[..., j][sel].astype("float64")
+        vals = vals[np.isfinite(vals)]
+        mean = float(vals.mean()) if vals.size else 0.0
+        std = float(vals.std()) if vals.size else 1.0
+        stats[f] = {"mean": mean, "std": max(std, 1e-6)}
+    print("[STATS] Normalizzazione calcolata (sequenze tenute):")
+    for f, v in stats.items():
+        print(f"  {f}: mean={v['mean']:.6f}, std={v['std']:.6f}")
+    return stats
+
+
+def normalize_sequences(x_raw, stats, feature_order):
+    """z-score feature per feature, con le statistiche del training."""
+    x = np.empty_like(x_raw, dtype=np.float32)
+    for j, f in enumerate(feature_order):
+        x[..., j] = (x_raw[..., j] - stats[f]["mean"]) / max(stats[f]["std"], 1e-8)
+    return x
+
+
+def sigma_floor_normalized(stats, feature_order, floors_phys=None):
+    """Converte SIGMA_FLOOR_PHYS (metri, nodi, secondi) in unita' normalizzate.
+    Lat/Lon: le std sono in gradi, quindi metri -> gradi prima di dividere."""
+    floors_phys = floors_phys or SIGMA_FLOOR_PHYS
+    m_per_deg_lat = math.pi / 180.0 * EARTH_RADIUS_M
+    out = []
+    for f in feature_order:
+        floor = float(floors_phys[f])
+        if f == "Latitude":
+            floor = floor / m_per_deg_lat
+        elif f == "Longitude":
+            lat0 = stats["Latitude"]["mean"]
+            floor = floor / (m_per_deg_lat * math.cos(math.radians(lat0)))
+        out.append(floor / max(stats[f]["std"], 1e-8))
+    return out
 
 
 def zscore_normalize_chunk(df, feature_cols, stats):
@@ -118,7 +303,7 @@ def zscore_normalize_chunk(df, feature_cols, stats):
         df[c] = ((df[c] - stats[c]["mean"]) / max(stats[c]["std"], 1e-8)).astype("float32")
     return df
 
-# === [cella 12 del notebook] ===
+# === [notebook: lettura dei block] ===
 import glob
 
 
@@ -152,110 +337,76 @@ def iter_block_chunks(csv_dir, chunksize=500_000):
                 continue
             yield path, chunk
 
-# === [cella 13 del notebook] ===
-def compute_stats_from_csvs(csv_dir, feature_order, chunksize=500_000,
-                            max_delta_t_seconds=MAX_DELTA_T_SECONDS):
-    """Calcola media/std di tutte le feature in streaming sui block_ CSV.
-    Per delta_t mantiene continuita' SOLO dentro la stessa nave e dentro
-    lo stesso block; il cambio block resetta prev_mmsi/prev_ts.
+# === [notebook: finestre e sequenze] ===
+def window_to_raw_sequence(df, seq_len, feature_order, max_delta_t_seconds=None,
+                           drop_moored=True, v_max_kn=None):
+    """Una finestra (<= seq_len righe di UNA nave) -> (x_raw, mask, esito).
+    esito: "ok", "vuota", "gap" (buco > max_delta_t_seconds), "salto", "ormeggiata".
+    Righe di riempimento: copia dell'ultima riga con delta_t, dN, dE = 0 e mask 0.
+    Usata uguale da training, validazione e inferenza.
+    v3: con v_max_kn (training e validazione) prima si tolgono i punti impossibili
+    (punti_impossibili) e, se resta un passo piu' veloce di v_max_kn nodi, la finestra
+    si scarta ("salto"), come per i buchi. In inferenza v_max_kn resta None: i punti
+    impossibili li toglie finestre_da_traccia sulla traccia intera."""
+    df = build_features_for_chunk(df)
+    if df.empty:
+        return None, None, "vuota"
+    togli = maschera_punti_impossibili(df, v_max_kn)
+    if togli.any():
+        df = build_features_for_chunk(df.loc[~togli])
+    if max_delta_t_seconds is not None and len(df) > 1:
+        if (df["delta_t"].iloc[1:] > max_delta_t_seconds).any():
+            return None, None, "gap"
+    if v_max_kn is not None and len(df) > 1:
+        v = (np.hypot(df["dN"].to_numpy()[1:], df["dE"].to_numpy()[1:])
+             / np.maximum(df["delta_t"].to_numpy()[1:], 1.0) / NODO_MS)
+        if (v > v_max_kn).any():
+            return None, None, "salto"
+    if drop_moored and is_moored(df["Latitude"], df["Longitude"], df["SOG"]):
+        return None, None, "ormeggiata"
+    df = df.iloc[:seq_len]
+    original_len = len(df)
+    x = df[feature_order].to_numpy(dtype=np.float32)
+    mask = np.ones(seq_len, dtype=np.float32)
+    if original_len < seq_len:
+        pad = np.repeat(x[-1:], seq_len - original_len, axis=0)
+        for f in FEATURES_FROM_PREVIOUS:
+            if f in feature_order:
+                pad[:, feature_order.index(f)] = 0.0
+        x = np.concatenate([x, pad], axis=0)
+        mask[original_len:] = 0.0
+    return x, mask, "ok"
 
-    Applica lo STESSO filtro max_delta_t_seconds di build_sequences_from_csvs:
-    altrimenti std esplode per i gap notturni/AIS-spento e la normalizzazione
-    z-score collassa delta_t a una costante."""
-    sums    = {f: 0.0 for f in feature_order}
-    sums_sq = {f: 0.0 for f in feature_order}
-    counts  = {f: 0   for f in feature_order}
 
-    prev_mmsi = None
-    prev_ts   = None
-    prev_path = None
-
-    for path, chunk in iter_block_chunks(csv_dir, chunksize):
-        if path != prev_path:
-            prev_mmsi = None
-            prev_ts   = None
-            prev_path = path
-            print(f"[STATS] {os.path.basename(path)}")
-
-        for f in feature_order:
-            if f == "delta_t":
-                continue
-            if f == "COG_sin":
-                cog  = pd.to_numeric(chunk["COG"], errors="coerce").fillna(0.0)
-                vals = np.sin(np.deg2rad(cog % 360.0)).astype("float64")
-            elif f == "COG_cos":
-                cog  = pd.to_numeric(chunk["COG"], errors="coerce").fillna(0.0)
-                vals = np.cos(np.deg2rad(cog % 360.0)).astype("float64")
-            else:
-                vals = pd.to_numeric(chunk[f], errors="coerce").astype("float64")
-            vals = vals[np.isfinite(vals)]
-            sums[f]    += float(vals.sum())
-            sums_sq[f] += float(np.square(vals).sum())
-            counts[f]  += int(len(vals))
-
-        if "delta_t" in feature_order:
-            mmsis = chunk["MMSI"].values
-            times = pd.to_datetime(chunk["Timestamp"]).values
-            for i in range(len(chunk)):
-                mmsi = int(mmsis[i])
-                ts   = times[i]
-                if prev_mmsi is not None and mmsi == prev_mmsi:
-                    dt = (ts - prev_ts) / np.timedelta64(1, "s")
-                    if np.isfinite(dt) and 0 <= dt <= max_delta_t_seconds:
-                        sums["delta_t"]    += float(dt)
-                        sums_sq["delta_t"] += float(dt) * float(dt)
-                        counts["delta_t"]  += 1
-                prev_mmsi = mmsi
-                prev_ts   = ts
-
-    stats = {}
-    for f in feature_order:
-        n    = max(counts[f], 1)
-        mean = sums[f] / n
-        var  = (sums_sq[f] / n) - mean ** 2
-        std  = math.sqrt(max(var, 1e-12))
-        stats[f] = {"mean": float(mean), "std": float(std)}
-    print("[STATS] Normalizzazione calcolata:")
-    for f, v in stats.items():
-        print(f"  {f}: mean={v['mean']:.6f}, std={v['std']:.6f}")
-    return stats
-
-# === [cella 14 del notebook] ===
-def build_sequences_from_csvs(csv_dir, normalization_stats, npy_path,
-                              seq_len=32, feature_order=None,
-                              max_delta_t_seconds=None, chunksize=500_000):
-    """Costruisce sequenze (N, seq_len, features) + mask leggendo i block_
-    CSV in streaming. Il buffer per MMSI vive solo dentro un block: al
-    cambio block fa flush parziale e reset (block isolati per design)."""
+def build_sequences_from_csvs(csv_dir, seq_len=32, feature_order=None,
+                              max_delta_t_seconds=None, chunksize=500_000,
+                              drop_moored=True, v_max_kn=None):
+    """Costruisce sequenze GREZZE (non normalizzate) (N, seq_len, features) + mask
+    leggendo i block_ CSV in streaming. Il buffer per MMSI vive solo dentro un
+    block: al cambio block fa flush parziale e reset (block isolati per design).
+    v2: le finestre ormeggiate vengono scartate (drop_moored) e la normalizzazione
+    si fa dopo, con compute_stats_from_sequences / normalize_sequences.
+    v3: con v_max_kn i punti impossibili escono e le finestre con un salto che resta
+    vengono scartate (window_to_raw_sequence).
+    Ritorna (x_raw, mask, conteggi degli esiti e dei punti impossibili tolti)."""
     if feature_order is None:
         feature_order = FEATURE_ORDER
 
     all_x = []
     all_m = []
+    counts = {"ok": 0, "vuota": 0, "gap": 0, "salto": 0, "ormeggiata": 0}
+    punti_tolti = 0
     ship_buffer = {}
 
     def add_sequence(df):
-        df = build_features_for_chunk(df)
-        if df.empty:
+        nonlocal punti_tolti
+        x, mask, esito = window_to_raw_sequence(df, seq_len, feature_order,
+                                                max_delta_t_seconds, drop_moored, v_max_kn)
+        counts[esito] += 1
+        if esito != "ok":
             return
-        if max_delta_t_seconds is not None and len(df) > 1:
-            if (df["delta_t"].iloc[1:] > max_delta_t_seconds).any():
-                return
-        df = zscore_normalize_chunk(df, feature_order, normalization_stats)
-        original_len = len(df)
-        if original_len < seq_len:
-            pad_count = seq_len - original_len
-            last_row  = df.iloc[-1:].copy()
-            pads = pd.concat([last_row] * pad_count, ignore_index=True)
-            if "delta_t" in pads.columns:
-                pads["delta_t"] = np.float32(0.0)
-            df   = pd.concat([df, pads], ignore_index=True)
-            mask = np.concatenate([np.ones(original_len, dtype=np.float32),
-                                   np.zeros(pad_count,   dtype=np.float32)])
-        else:
-            df   = df.iloc[:seq_len]
-            mask = np.ones(seq_len, dtype=np.float32)
-        all_x.append(df[feature_order].to_numpy(dtype=np.float32))
+        punti_tolti += min(len(df), seq_len) - int(mask.sum())
+        all_x.append(x)
         all_m.append(mask)
 
     def drain_ship(mmsi, flush_partial=False):
@@ -309,21 +460,69 @@ def build_sequences_from_csvs(csv_dir, normalization_stats, npy_path,
 
     x_arr = np.stack(all_x, axis=0)
     m_arr = np.stack(all_m, axis=0)
-    np.savez_compressed(npy_path, x=x_arr, mask=m_arr)
-    print(f"\n[NPY] Salvate {len(all_x)} sequenze in {npy_path}")
-    print(f"[NPY] Shape: x={x_arr.shape}  mask={m_arr.shape}")
-    return x_arr, m_arr
+    tot = sum(counts.values())
+    print(f"\n[BUILD] finestre: {tot} | tenute {counts['ok']} | ormeggiate scartate "
+          f"{counts['ormeggiata']} ({counts['ormeggiata'] / max(tot, 1):.1%}) | "
+          f"con buchi > {max_delta_t_seconds}s scartate {counts['gap']}")
+    if v_max_kn is not None:
+        print(f"[BUILD] salti oltre {v_max_kn} nodi: punti impossibili tolti {punti_tolti} "
+              f"(nelle finestre tenute) | finestre con un salto senza ritorno scartate {counts['salto']}")
+    print(f"[BUILD] Shape: x={x_arr.shape}  mask={m_arr.shape}")
+    return x_arr, m_arr, dict(counts, punti_impossibili_tolti=punti_tolti)
 
-# === [cella 15 del notebook] ===
+
+def prepare_npz(csv_dir, npy_path, stats, seq_len, feature_order,
+                max_delta_t_seconds, chunksize, drop_moored=True, v_max_kn=None):
+    """Sequenze grezze -> normalizzate con stats -> salvate in npz. Se stats e' None
+    le statistiche si calcolano qui (solo per il training) e vengono ritornate."""
+    x_raw, mask, counts = build_sequences_from_csvs(
+        csv_dir, seq_len=seq_len, feature_order=feature_order,
+        max_delta_t_seconds=max_delta_t_seconds, chunksize=chunksize,
+        drop_moored=drop_moored, v_max_kn=v_max_kn)
+    if stats is None:
+        stats = compute_stats_from_sequences(x_raw, mask, feature_order)
+    x = normalize_sequences(x_raw, stats, feature_order)
+    del x_raw
+    np.savez_compressed(npy_path, x=x, mask=mask)
+    print(f"[NPY] Salvate {len(x)} sequenze in {npy_path}")
+    return stats, counts
+
+# === [notebook: training da npz] ===
+def evaluate_npy(trainer, x, m, batch_size=512):
+    """Loss media per passo valido su un insieme (validazione), senza training."""
+    rec_sum = kl_sum = count = 0.0
+    for s in range(0, len(x), batch_size):
+        r, k, c = trainer.eval_step(x[s:s + batch_size], m[s:s + batch_size])
+        rec_sum += float(r); kl_sum += float(k); count += float(c)
+    count = max(count, 1e-8)
+    return {"loss": (-rec_sum + kl_sum) / count, "recon_loss": -rec_sum / count, "kl_loss": kl_sum / count}
+
+
 def train_from_npy(npy_path, trainer, epochs=10, batch_size=32,
-                   print_every=50, checkpoint_dir=None, weights_dir=None, start_epoch=1, log_path=None):
+                   print_every=50, checkpoint_dir=None, weights_dir=None, start_epoch=1, log_path=None,
+                   valid_npy_path=None, val_batch_size=512, early_stop_patience=None,
+                   lr_patience=None, lr_min=1e-5, resume_state=None):
+    """Training per epoche. v2: se valid_npy_path c'e', a ogni epoca calcola la loss di
+    validazione, salva weights_best quando migliora, dimezza il learning rate dopo
+    lr_patience epoche senza miglioramento e si ferma dopo early_stop_patience."""
     data  = np.load(npy_path)
     all_x = data["x"]     # (N, seq_len, features)
     all_m = data["mask"]  # (N, seq_len)
     n_seq = len(all_x)
     print(f"[NPY] Caricate {n_seq} sequenze da {npy_path}\n")
+    x_val = m_val = None
+    if valid_npy_path and os.path.exists(valid_npy_path):
+        dv = np.load(valid_npy_path)
+        x_val, m_val = dv["x"], dv["mask"]
+        print(f"[NPY] Validazione: {len(x_val)} sequenze da {valid_npy_path}\n")
 
-    rng = np.random.default_rng(seed=42)
+    state = {"best_val_loss": None, "best_epoch": None, "epochs_no_improve": 0}
+    if resume_state:
+        state.update({k: resume_state[k] for k in state if k in resume_state})
+        if resume_state.get("learning_rate"):
+            trainer.optimizer.learning_rate.assign(resume_state["learning_rate"])
+
+    rng = np.random.default_rng(seed=42 + start_epoch)
 
     for epoch in range(start_epoch, epochs + 1):
         trainer.reset_metrics()
@@ -358,27 +557,61 @@ def train_from_npy(npy_path, trainer, epochs=10, batch_size=32,
         epoch_recon = float(trainer.train_recon_tracker.result().numpy())
         epoch_kl    = float(trainer.train_kl_tracker.result().numpy())
         epoch_time  = (time.time() - epoch_start) / 60
-        print(f"\nEpoch {epoch:03d} completata | loss={epoch_loss:.4f} | steps={global_step}\n")
+        lr_now = float(trainer.optimizer.learning_rate.numpy())
+        print(f"\nEpoch {epoch:03d} completata | loss={epoch_loss:.4f} | steps={global_step} | lr={lr_now:.2e}")
+
+        val = None
+        improved = False
+        if x_val is not None:
+            val = evaluate_npy(trainer, x_val, m_val, val_batch_size)
+            improved = state["best_val_loss"] is None or val["loss"] < state["best_val_loss"]
+            if improved:
+                state.update(best_val_loss=val["loss"], best_epoch=epoch, epochs_no_improve=0)
+            else:
+                state["epochs_no_improve"] += 1
+            print(f"           validazione loss={val['loss']:.4f} (recon {val['recon_loss']:.4f}, kl {val['kl_loss']:.4f})"
+                  f" | migliore {state['best_val_loss']:.4f} all'epoca {state['best_epoch']}"
+                  + ("  <- nuovo migliore" if improved else f"  ({state['epochs_no_improve']} senza miglioramento)"))
+        print()
 
         if log_path:
             write_header = not os.path.exists(log_path)
             with open(log_path, "a") as f:
                 if write_header:
-                    f.write("epoch,loss,recon_loss,kl_loss,steps,epoch_time_min,timestamp\n")
+                    f.write("epoch,loss,recon_loss,kl_loss,steps,epoch_time_min,timestamp,"
+                            "val_loss,val_recon_loss,val_kl_loss,learning_rate\n")
                 import datetime
                 ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                f.write(f"{epoch},{epoch_loss:.6f},{epoch_recon:.6f},{epoch_kl:.6f},{global_step},{epoch_time:.2f},{ts}\n")
+                v = val or {"loss": float("nan"), "recon_loss": float("nan"), "kl_loss": float("nan")}
+                f.write(f"{epoch},{epoch_loss:.6f},{epoch_recon:.6f},{epoch_kl:.6f},{global_step},{epoch_time:.2f},{ts},"
+                        f"{v['loss']:.6f},{v['recon_loss']:.6f},{v['kl_loss']:.6f},{lr_now:.3e}\n")
+
+        # learning rate / 2 dopo lr_patience epoche senza miglioramento
+        if (x_val is not None and lr_patience and state["epochs_no_improve"] > 0
+                and state["epochs_no_improve"] % lr_patience == 0 and lr_now > lr_min):
+            new_lr = max(lr_now / 2.0, lr_min)
+            trainer.optimizer.learning_rate.assign(new_lr)
+            print(f"[LR] {state['epochs_no_improve']} epoche senza miglioramento: learning rate {lr_now:.2e} -> {new_lr:.2e}\n")
 
         if checkpoint_dir:
             wdir = weights_dir or checkpoint_dir
             os.makedirs(wdir, exist_ok=True)
             weights_path = os.path.join(wdir, f"weights_epoch{epoch:03d}.weights.h5")
             trainer.model.save_weights(weights_path)
+            if improved:
+                trainer.model.save_weights(os.path.join(wdir, "weights_best.weights.h5"))
             with open(os.path.join(checkpoint_dir, "last_epoch.json"), "w") as f:
-                json.dump({"last_epoch": epoch, "loss": epoch_loss}, f)
-            print(f"[CHECKPOINT] Pesi salvati: {weights_path}\n")
+                json.dump({"last_epoch": epoch, "loss": epoch_loss,
+                           "learning_rate": float(trainer.optimizer.learning_rate.numpy()), **state}, f)
+            print(f"[CHECKPOINT] Pesi salvati: {weights_path}" + (" (+ weights_best)" if improved else "") + "\n")
 
-# === [cella 18 del notebook] ===
+        if x_val is not None and early_stop_patience and state["epochs_no_improve"] >= early_stop_patience:
+            print(f"[STOP] {early_stop_patience} epoche senza miglioramento in validazione: "
+                  f"mi fermo. Epoca migliore: {state['best_epoch']} (loss {state['best_val_loss']:.4f})\n")
+            break
+    return state
+
+# === [notebook: MLP e distribuzioni] ===
 def build_mlp(hidden_sizes, output_size, activation="relu", name=None):
     layers = []
     for h in hidden_sizes:
@@ -393,14 +626,17 @@ class ConditionalNormalDistribution(tf.keras.layers.Layer):
                  name="conditional_normal_distribution", **kwargs):
         super().__init__(name=name, **kwargs)
         self.size = size
-        self.sigma_min = sigma_min
+        # v2: sigma_min puo' essere un numero o una lista (un pavimento per feature)
+        self.sigma_min = tf.constant(sigma_min, dtype=tf.float32)
         self.raw_sigma_bias = raw_sigma_bias
         self.fcnet = build_mlp(hidden_layer_sizes, 2 * size, activation, f"{name}_fcnet")
 
-    def condition(self, *tensor_list, **unused_kwargs):
+    def condition(self, *tensor_list, base=None, **unused_kwargs):
         x = tf.concat(tensor_list, axis=-1)
         outs = self.fcnet(x)
         mu, raw_sigma = tf.split(outs, num_or_size_splits=2, axis=-1)
+        if base is not None:          # v4: la rete da' la correzione rispetto alla media di base
+            mu = mu + base
         sigma = tf.nn.softplus(raw_sigma + self.raw_sigma_bias)
         sigma = tf.maximum(sigma, self.sigma_min)
         return mu, sigma
@@ -427,19 +663,32 @@ class ConditionalBernoulliDistribution(tf.keras.layers.Layer):
 
 
 class NormalApproximatePosterior(ConditionalNormalDistribution):
-    def condition(self, *tensor_list, prior_mu):
-        mu, sigma = super().condition(*tensor_list)
+    def condition(self, *tensor_list, prior_mu, **kwargs):
+        mu, sigma = super().condition(*tensor_list, **kwargs)
         return mu + prior_mu, sigma
 
-# === [cella 19 del notebook] ===
+# === [notebook: VRNNCell] ===
 class VRNNCell(tf.keras.layers.Layer):
     def __init__(self, data_size, latent_size, rnn_hidden_size=None,
                  fcnet_hidden_sizes=None, encoded_data_size=None,
                  encoded_latent_size=None, sigma_min=1e-4, raw_sigma_bias=0.25,
                  generative_distribution="normal", generative_bias_init=0.0,
-                 random_seed=None, name="vrnn_cell", **kwargs):
+                 random_seed=None, generative_sigma_min=None, base_generativa=None,
+                 base_stats=None, feature_order=None, name="vrnn_cell", **kwargs):
         super().__init__(name=name, **kwargs)
         self.data_size = data_size
+        # v4/v5: media di base del generativo (media_base, generativa). None: come v1-v3
+        self.tipo_base = base_generativa
+        if base_generativa is not None:
+            if base_generativa not in ("dritta", "dritta_tempo"):
+                raise ValueError(f"base_generativa sconosciuta: {base_generativa}")
+            fo = list(feature_order)
+            servono = ["SOG", "COG_sin", "COG_cos", "delta_t", "dN", "dE"]
+            if any(f not in fo for f in servono) or base_stats is None:
+                raise ValueError(f"base '{base_generativa}': servono le feature {servono} e le loro statistiche")
+            self.base_indici = {f: fo.index(f) for f in fo}
+            self.base_media = tf.constant([base_stats[f]["mean"] for f in fo], tf.float32)
+            self.base_std = tf.constant([max(base_stats[f]["std"], 1e-8) for f in fo], tf.float32)
         self.latent_size = latent_size
         self.rnn_hidden_size = rnn_hidden_size or latent_size
         self.fcnet_hidden_sizes = fcnet_hidden_sizes or [latent_size]
@@ -456,7 +705,9 @@ class VRNNCell(tf.keras.layers.Layer):
         if generative_distribution == "bernoulli":
             self.generative = ConditionalBernoulliDistribution(self.data_size, self.fcnet_hidden_sizes, bias_init=generative_bias_init, name="generative")
         else:
-            self.generative = ConditionalNormalDistribution(self.data_size, self.fcnet_hidden_sizes, sigma_min, raw_sigma_bias, name="generative")
+            # v2: pavimento per feature (generative_sigma_min); v1: lo stesso sigma_min dei latenti
+            gen_sigma_min = sigma_min if generative_sigma_min is None else generative_sigma_min
+            self.generative = ConditionalNormalDistribution(self.data_size, self.fcnet_hidden_sizes, gen_sigma_min, raw_sigma_bias, name="generative")
 
         self.rnn_cell = tf.keras.layers.LSTMCell(self.rnn_hidden_size)
 
@@ -465,6 +716,47 @@ class VRNNCell(tf.keras.layers.Layer):
         c0 = tf.zeros([batch_size, self.rnn_hidden_size], dtype=dtype)
         z0 = tf.zeros([batch_size, self.encoded_latent_size], dtype=dtype)
         return [h0, c0], z0
+
+    def media_base(self, x_prev, dt=None):
+        """v4: media di partenza del generativo dal punto prima, in unita' normalizzate (la
+        regola "va dritta"): SOG, COG e delta_t uguali; dN e dE = SOG x tempo lungo la COG;
+        Lat e Lon spostate di dN e dE. La rete aggiunge la correzione. None per i modelli
+        senza base (v1-v3). Il tempo e' il delta_t del punto prima, oppure dt (secondi, uno per
+        riga) se dato: v5, il tempo vero del punto nuovo (la colonna delta_t della base resta
+        quella del punto prima). Esempio: 10 nodi verso est, 300 s -> dN 0, dE 1543 m."""
+        if self.tipo_base is None:
+            return None
+        i = self.base_indici
+        raw = x_prev * self.base_std + self.base_media
+        tempo = raw[:, i["delta_t"]] if dt is None else dt
+        d = tf.maximum(raw[:, i["SOG"]], 0.0) * NODO_MS * tf.maximum(tempo, 0.0)
+        dn, de = d * raw[:, i["COG_cos"]], d * raw[:, i["COG_sin"]]
+        colonne = tf.unstack(raw, num=self.data_size, axis=-1)
+        colonne[i["dN"]], colonne[i["dE"]] = dn, de
+        if "Latitude" in i and "Longitude" in i:
+            m_grado = math.pi / 180.0 * EARTH_RADIUS_M
+            lat = raw[:, i["Latitude"]]
+            colonne[i["Latitude"]] = lat + dn / m_grado
+            colonne[i["Longitude"]] = raw[:, i["Longitude"]] + de / (m_grado * tf.cos(lat * (math.pi / 180.0)))
+        return (tf.stack(colonne, axis=-1) - self.base_media) / self.base_std
+
+    def generativa(self, latent_encoded, rnn_out, x_prev, x_t=None):
+        """Distribuzione del punto nuovo con la base del modello (nessuna per v1-v3).
+        v5 ("dritta_tempo"): la base usa il tempo vero del punto nuovo, che e' noto quando il
+        punto arriva (colonna delta_t di x_t; delle altre colonne di x_t non si usa niente). Il
+        delta_t stesso resta previsto senza saperlo. In previsione (x_t None) si usa il delta_t
+        previsto dal modello. Esempio: punto prima a 10 nodi verso est, ping nuovo dopo 360 s
+        invece di 300: la base mette il punto 1852 m piu' a est invece di 1543."""
+        if self.tipo_base != "dritta_tempo":
+            return self.generative(latent_encoded, rnn_out, base=self.media_base(x_prev))
+        j = self.base_indici["delta_t"]
+        if x_t is None:
+            prima = self.generative(latent_encoded, rnn_out, base=self.media_base(x_prev))
+            norm = prima.mean()[:, j]
+        else:
+            norm = x_t[:, j]
+        dt = norm * self.base_std[j] + self.base_media[j]
+        return self.generative(latent_encoded, rnn_out, base=self.media_base(x_prev, dt))
 
     def call(self, inputs, state, training=False, return_value=None):
         x_prev, x_target, mask = inputs
@@ -491,9 +783,9 @@ class VRNNCell(tf.keras.layers.Layer):
         log_p_z      = tf.reduce_sum(latent_dist_prior.log_prob(latent_state), axis=-1)
         analytic_kl  = tf.reduce_sum(tfd.kl_divergence(latent_dist_q, latent_dist_prior), axis=-1)
 
-        generative_dist       = self.generative(latent_encoded, rnn_out)
+        generative_dist       = self.generativa(latent_encoded, rnn_out, x_prev, x_target)
         log_p_x_given_z       = tf.reduce_sum(generative_dist.log_prob(x_target), axis=-1)
-        generative_dist_prior = self.generative(latent_prior_encoded, rnn_out)
+        generative_dist_prior = self.generativa(latent_prior_encoded, rnn_out, x_prev, x_target)
 
         latent_encoded_return = mask * latent_encoded + (1.0 - mask) * latent_prior_encoded
         new_state = ([new_h, new_c], latent_encoded_return)
@@ -519,12 +811,12 @@ class VRNNCell(tf.keras.layers.Layer):
         latent_dist_prior    = self.prior(rnn_out)
         latent_state_prior   = latent_dist_prior.sample(seed=self.random_seed)
         latent_prior_encoded = self.latent_feat_extractor(latent_state_prior)
-        generative_dist = self.generative(latent_prior_encoded, rnn_out)
+        generative_dist = self.generativa(latent_prior_encoded, rnn_out, x_prev)
         sample = generative_dist.sample(seed=self.random_seed)
         aux    = generative_dist.mean()
         return sample, aux, ([new_h, new_c], latent_prior_encoded)
 
-# === [cella 20 del notebook] ===
+# === [notebook: VRNN] ===
 class VRNN(tf.keras.Model):
     def __init__(self, vrnn_cell, name="vrnn_model", **kwargs):
         super().__init__(name=name, **kwargs)
@@ -602,7 +894,7 @@ class VRNN(tf.keras.Model):
         )
         return tf.transpose(ta_samples.stack(), [1, 0, 2]), tf.transpose(ta_aux.stack(), [1, 0, 2])
 
-# === [cella 22 del notebook] ===
+# === [notebook: loss] ===
 class VRNNLossModule:
     def __init__(self, beta=1.0, normalize_by_valid_steps=True):
         self.beta = beta
@@ -634,7 +926,7 @@ class VRNNLossModule:
             "avg_kl": kl_sum / valid_count,
         }
 
-# === [cella 24 del notebook] ===
+# === [notebook: trainer] ===
 class VRNNTrainer:
     def __init__(self, model, optimizer, loss_module, grad_clip_norm=None):
         self.model       = model
@@ -653,7 +945,9 @@ class VRNNTrainer:
 
         grads = tape.gradient(total_loss, self.model.trainable_variables)
         if self.grad_clip_norm is not None:
-            grads = [tf.clip_by_norm(g, self.grad_clip_norm) if g is not None else None for g in grads]
+            # v2: clipping GLOBALE. Prima era tensore per tensore (tf.clip_by_norm su
+            # ogni gradiente): la norma complessiva poteva comunque esplodere.
+            grads, _ = tf.clip_by_global_norm(grads, self.grad_clip_norm)
         self.optimizer.apply_gradients(zip(grads, self.model.trainable_variables))
 
         self.train_loss_tracker.update_state(metrics["loss"])
@@ -661,10 +955,86 @@ class VRNNTrainer:
         self.train_kl_tracker.update_state(metrics["kl_loss"])
         return metrics
 
+    @tf.function(reduce_retracing=True)
+    def eval_step(self, x, mask):
+        """Somme per la loss di validazione: (somma log p(x|z), somma KL, passi validi)."""
+        outputs = self.model(x, seq_mask=mask, training=False)
+        vm = tf.cast(mask[:, 1:], tf.float32)
+        return (tf.reduce_sum(outputs["log_p_x_given_z"] * vm),
+                tf.reduce_sum(outputs["kl"] * vm), tf.reduce_sum(vm))
+
     def reset_metrics(self):
         self.train_loss_tracker.reset_state()
         self.train_recon_tracker.reset_state()
         self.train_kl_tracker.reset_state()
+
+# === [notebook: configurazione salvata col modello] ===
+# Il modello v1 non ha config.json: questi sono i suoi valori (6 feature, sigma_min
+# 1e-4 ovunque, nessun filtro ormeggio, clipping tensore per tensore).
+CONFIG_V1 = {
+    "model_tag": "v1", "feature_order": FEATURE_ORDER_V1, "data_dim": 6, "seq_len": 32,
+    "latent_size": 32, "rnn_hidden_size": 64, "fcnet_hidden_sizes": [64, 64],
+    "encoded_data_size": 32, "encoded_latent_size": 32, "generative_class": "normal",
+    "latent_sigma_min": 1e-4, "generative_sigma_min": 1e-4,
+    "moored_radius_m": None, "moored_sog_max": None, "max_delta_t_seconds": 3600,
+}
+
+
+def model_config_dict(cfg, stats, feature_order):
+    """Tutto quello che serve per ricostruire e usare il modello, salvato in config.json."""
+    return {
+        "model_tag": MODEL_TAG, "cadence_sec": CADENCE_SEC,
+        "feature_order": list(feature_order), "data_dim": len(feature_order),
+        "seq_len": cfg.seq_len, "latent_size": cfg.latent_size,
+        "rnn_hidden_size": cfg.rnn_hidden_size, "fcnet_hidden_sizes": list(cfg.fcnet_hidden_sizes),
+        "encoded_data_size": cfg.encoded_data_size, "encoded_latent_size": cfg.encoded_latent_size,
+        "generative_class": cfg.generative_class, "latent_sigma_min": cfg.latent_sigma_min,
+        "sigma_floor_phys": {f: SIGMA_FLOOR_PHYS[f] for f in feature_order},
+        "generative_sigma_min": sigma_floor_normalized(stats, feature_order),
+        "moored_radius_m": MOORED_RADIUS_M, "moored_sog_max": MOORED_SOG_MAX,
+        "max_delta_t_seconds": MAX_DELTA_T_SECONDS, "v_max_implicita_nodi": V_MAX_IMPLICITA_NODI,
+        "learning_rate": cfg.learning_rate, "batch_size": cfg.batch_size, "beta": cfg.beta,
+        "grad_clip_norm": cfg.grad_clip_norm, "grad_clip": "globale",
+        "epochs": cfg.epochs, "early_stop_patience": cfg.early_stop_patience,
+        "lr_patience": cfg.lr_patience, "lr_min": cfg.lr_min, "seed": cfg.seed,
+        # v4: media di base del generativo; le statistiche servono alla cella per calcolarla
+        "base_generativa": cfg.base_generativa,
+        "base_stats": ({f: {"mean": stats[f]["mean"], "std": stats[f]["std"]} for f in feature_order}
+                       if cfg.base_generativa else None),
+    }
+
+
+def load_model_config(checkpoint_dir):
+    """config.json del checkpoint; se manca e' il modello v1."""
+    path = os.path.join(checkpoint_dir, "config.json")
+    if os.path.exists(path):
+        with open(path) as f:
+            return json.load(f)
+    return dict(CONFIG_V1)
+
+
+def build_model_from_config(conf, weights_path=None, random_seed=None):
+    """Costruisce il VRNN dalla configurazione, crea le variabili con un forward pass
+    finto (model.build non basta con il tf.while_loop) e carica i pesi se dati."""
+    cell = VRNNCell(
+        data_size=conf["data_dim"], latent_size=conf["latent_size"],
+        generative_distribution=conf["generative_class"],
+        rnn_hidden_size=conf["rnn_hidden_size"],
+        fcnet_hidden_sizes=list(conf["fcnet_hidden_sizes"]),
+        encoded_data_size=conf["encoded_data_size"],
+        encoded_latent_size=conf["encoded_latent_size"],
+        sigma_min=conf["latent_sigma_min"],
+        generative_sigma_min=conf["generative_sigma_min"],
+        random_seed=random_seed,
+        base_generativa=conf.get("base_generativa"),      # v1-v3: assente -> None
+        base_stats=conf.get("base_stats"),
+        feature_order=conf.get("feature_order"),
+    )
+    model = VRNN(cell)
+    model(np.zeros((1, conf["seq_len"], conf["data_dim"]), dtype=np.float32), training=False)
+    if weights_path:
+        model.load_weights(weights_path)
+    return model
 
 
 # ============================================================
@@ -703,43 +1073,55 @@ if __name__ == "__main__":
     # Resume da last_epoch.json se esiste
     last_epoch_file = os.path.join(CHECKPOINT_DIR, "last_epoch.json")
     start_epoch = 1
+    info = None
     if os.path.exists(last_epoch_file):
         with open(last_epoch_file) as f:
             info = json.load(f)
         start_epoch = info["last_epoch"] + 1
         print(f"[RESUME] Trovato checkpoint - riprendo dall'epoch {start_epoch}\n")
 
-    # STEP 1/3: statistiche di normalizzazione
-    if os.path.exists(STATS_PATH):
-        print("[1/3] Carico statistiche da file...")
+    # STEP 1/3: sequenze di training (grezze -> salti impossibili e ormeggio fuori ->
+    # statistiche -> normalizzate) e di validazione (normalizzate con le statistiche del training).
+    # Si costruiscono una volta sola, poi si riusano i .npz.
+    if os.path.exists(NPY_PATH) and os.path.exists(STATS_PATH):
+        print("[1/3] Sequenze e statistiche gia' presenti, le riuso\n")
         with open(STATS_PATH) as f:
             normalization_stats = json.load(f)
-        print("[1/3] Statistiche caricate\n")
     else:
-        print("[1/3] Calcolo statistiche di normalizzazione dai block_ CSV...")
+        print("[1/3] Costruzione sequenze di training...")
         t0 = time.time()
-        normalization_stats = compute_stats_from_csvs(
-            CSV_INPUT_DIR, FEATURE_ORDER,
-            chunksize=cfg.chunksize,
-            max_delta_t_seconds=MAX_DELTA_T_SECONDS,
-        )
+        normalization_stats, counts_tr = prepare_npz(
+            CSV_INPUT_DIR, NPY_PATH, None, cfg.seq_len, FEATURE_ORDER,
+            MAX_DELTA_T_SECONDS, cfg.chunksize, drop_moored=True,
+            v_max_kn=V_MAX_IMPLICITA_NODI)
         with open(STATS_PATH, "w") as f:
             json.dump(normalization_stats, f, indent=2)
-        print(f"[1/3] Completato in {time.time()-t0:.1f}s\n")
+        with open(os.path.join(CHECKPOINT_DIR, "dataset_info_training.json"), "w") as f:
+            json.dump(counts_tr, f, indent=2)
+        print(f"[1/3] Completato in {(time.time()-t0)/60:.1f} minuti\n")
+    if not os.path.exists(NPY_VALID_PATH) and os.path.isdir(CSV_VALID_DIR):
+        print("[1/3] Costruzione sequenze di validazione...")
+        t0 = time.time()
+        _, counts_va = prepare_npz(
+            CSV_VALID_DIR, NPY_VALID_PATH, normalization_stats, cfg.seq_len, FEATURE_ORDER,
+            MAX_DELTA_T_SECONDS, cfg.chunksize, drop_moored=True,
+            v_max_kn=V_MAX_IMPLICITA_NODI)
+        with open(os.path.join(CHECKPOINT_DIR, "dataset_info_validation.json"), "w") as f:
+            json.dump(counts_va, f, indent=2)
+        print(f"[1/3] Completato in {(time.time()-t0)/60:.1f} minuti\n")
+
+    # Configurazione salvata col modello (feature, pavimenti di sigma, filtro, iperparametri)
+    model_conf = model_config_dict(cfg, normalization_stats, FEATURE_ORDER)
+    with open(CONFIG_PATH, "w") as f:
+        json.dump(model_conf, f, indent=2)
+    print("[CONFIG] pavimento sigma del generativo (unita' normalizzate):")
+    for f_, v_ in zip(FEATURE_ORDER, model_conf["generative_sigma_min"]):
+        print(f"  {f_}: {v_:.5f}  (= {SIGMA_FLOOR_PHYS[f_]} in unita' fisiche)")
+    print()
 
     # STEP 2/3: costruzione modello (+ load pesi se resume)
     print("[2/3] Costruzione modello...")
-    vrnn_cell = VRNNCell(
-        data_size=cfg.data_dim,
-        latent_size=cfg.latent_size,
-        generative_distribution=cfg.generative_class,
-        rnn_hidden_size=cfg.rnn_hidden_size,
-        fcnet_hidden_sizes=list(cfg.fcnet_hidden_sizes),
-        encoded_data_size=cfg.encoded_data_size,
-        encoded_latent_size=cfg.encoded_latent_size,
-        random_seed=cfg.seed,
-    )
-    model       = VRNN(vrnn_cell)
+    model       = build_model_from_config(model_conf, random_seed=cfg.seed)
     optimizer   = tf.keras.optimizers.Adam(learning_rate=cfg.learning_rate)
     loss_module = VRNNLossModule(beta=cfg.beta, normalize_by_valid_steps=True)
     trainer     = VRNNTrainer(model=model, optimizer=optimizer,
@@ -748,37 +1130,19 @@ if __name__ == "__main__":
     if start_epoch > 1:
         weights_path = os.path.join(WEIGHTS_DIR, f"weights_epoch{start_epoch-1:03d}.weights.h5")
         if os.path.exists(weights_path):
-            dummy = np.zeros((1, cfg.seq_len, cfg.data_dim), dtype=np.float32)
-            model(dummy, training=False)
             model.load_weights(weights_path)
             print(f"[2/3] Pesi caricati da {weights_path}\n")
         else:
             print(f"[ATTENZIONE] Checkpoint non trovato: {weights_path}, riparto da zero\n")
             start_epoch = 1
+            info = None
     else:
         print("[2/3] Modello costruito\n")
 
-    # STEP 2b: build sequenze .npz (una volta sola)
-    if os.path.exists(NPY_PATH):
-        print(f"[2b] Sequenze .npz gia' presenti, salto costruzione\n")
-    else:
-        print(f"[2b] Costruzione sequenze e salvataggio in .npz...")
-        t0 = time.time()
-        build_sequences_from_csvs(
-            csv_dir=CSV_INPUT_DIR,
-            normalization_stats=normalization_stats,
-            npy_path=NPY_PATH,
-            seq_len=cfg.seq_len,
-            feature_order=FEATURE_ORDER,
-            max_delta_t_seconds=MAX_DELTA_T_SECONDS,
-            chunksize=cfg.chunksize,
-        )
-        print(f"[2b] Completato in {(time.time()-t0)/60:.1f} minuti\n")
-
-    # STEP 3/3: training da .npz
+    # STEP 3/3: training da .npz, con validazione a ogni epoca
     print(f"[3/3] Inizio training dall'epoch {start_epoch}...\n")
     t_train = time.time()
-    train_from_npy(
+    state = train_from_npy(
         npy_path=NPY_PATH,
         trainer=trainer,
         epochs=cfg.epochs,
@@ -788,5 +1152,13 @@ if __name__ == "__main__":
         weights_dir=WEIGHTS_DIR,
         start_epoch=start_epoch,
         log_path=LOG_PATH,
+        valid_npy_path=NPY_VALID_PATH,
+        val_batch_size=cfg.val_batch_size,
+        early_stop_patience=cfg.early_stop_patience,
+        lr_patience=cfg.lr_patience,
+        lr_min=cfg.lr_min,
+        resume_state=info,
     )
     print(f"\nTraining completato in {(time.time()-t_train)/60:.1f} minuti")
+    print(f"Epoca migliore in validazione: {state['best_epoch']} (loss {state['best_val_loss']}) "
+          f"-> {os.path.join(WEIGHTS_DIR, 'weights_best.weights.h5')}")

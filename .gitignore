@@ -33,3 +33,6 @@ training/checkpoints/*
 training/checkpoints/300s/sequences.npz
 
 training/archive/
+
+# === Valutazione: sequenze in cache (rigenerabili, grosse) ===
+valutazione/risultati/**/*.npz

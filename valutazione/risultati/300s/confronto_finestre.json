@@ -1,0 +1,383 @@
+{
+  "lunghezza_tratto": 96,
+  "inizi": [
+    32,
+    48
+  ],
+  "n_tratti": 300,
+  "campioni_K": 16,
+  "epsilon": 1e-09,
+  "file_prova": [
+    "/Users/wax/codici/Illegal_Fishing_Detector/dataset_dnmk/dataset_pulito/300s/validation/block_2024-11-01_to_2024-11-10_clean_300s.csv",
+    "/Users/wax/codici/Illegal_Fishing_Detector/dataset_dnmk/dataset_pulito/300s/validation/block_2025-01-13_to_2025-01-22_clean_300s.csv"
+  ],
+  "modelli": {
+    "300s_v3:best": {
+      "consecutive": {
+        "soglia_globale": 4.355409431457519,
+        "soglia_estrema": -20.693755334854124,
+        "celle": 2722,
+        "n_punti_soglie": 1904192,
+        "nessuna": {
+          "trovate": 0.09333333333333334,
+          "ritardo_mediano_punti": null,
+          "quota_punti_sospetti": 0.11246527777777776,
+          "quota_punti_anomali": 0.010034722222222221
+        },
+        "salto@32": {
+          "trovate": 0.05,
+          "ritardo_mediano_punti": 9.0,
+          "quota_punti_sospetti": 0.11274305555555557,
+          "quota_punti_anomali": 0.010104166666666666
+        },
+        "salto@48": {
+          "trovate": 0.44666666666666666,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.13118055555555555,
+          "quota_punti_anomali": 0.01434027777777778
+        },
+        "velocita_incoerente@32": {
+          "trovate": 1.0,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.6194791666666667,
+          "quota_punti_anomali": 0.6971180555555556
+        },
+        "velocita_incoerente@48": {
+          "trovate": 1.0,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.5115625,
+          "quota_punti_anomali": 0.5610416666666667
+        },
+        "giri_lenti@32": {
+          "trovate": 0.62,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.42184027777777783,
+          "quota_punti_anomali": 0.42295138888888884
+        },
+        "giri_lenti@48": {
+          "trovate": 0.6466666666666666,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.36975694444444446,
+          "quota_punti_anomali": 0.3540277777777778
+        },
+        "deviazione_90@32": {
+          "trovate": 0.04666666666666667,
+          "ritardo_mediano_punti": 8.0,
+          "quota_punti_sospetti": 0.08996527777777777,
+          "quota_punti_anomali": 0.012083333333333333
+        },
+        "deviazione_90@48": {
+          "trovate": 0.22333333333333333,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.11111111111111109,
+          "quota_punti_anomali": 0.011805555555555555
+        }
+      },
+      "scorrevole": {
+        "soglia_globale": 4.4320268630981445,
+        "soglia_estrema": -20.177035598754884,
+        "celle": 2104,
+        "n_punti_soglie": 1076461,
+        "nessuna": {
+          "trovate": 0.10666666666666667,
+          "ritardo_mediano_punti": null,
+          "quota_punti_sospetti": 0.12125,
+          "quota_punti_anomali": 0.016354166666666666
+        },
+        "salto@32": {
+          "trovate": 0.44666666666666666,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.1404513888888889,
+          "quota_punti_anomali": 0.02517361111111111
+        },
+        "salto@48": {
+          "trovate": 0.4866666666666667,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.1401736111111111,
+          "quota_punti_anomali": 0.019236111111111114
+        },
+        "velocita_incoerente@32": {
+          "trovate": 1.0,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.7002430555555557,
+          "quota_punti_anomali": 0.7466319444444444
+        },
+        "velocita_incoerente@48": {
+          "trovate": 1.0,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.5564236111111112,
+          "quota_punti_anomali": 0.5836458333333333
+        },
+        "giri_lenti@32": {
+          "trovate": 0.6533333333333333,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.4619444444444445,
+          "quota_punti_anomali": 0.4388194444444445
+        },
+        "giri_lenti@48": {
+          "trovate": 0.64,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.3865972222222222,
+          "quota_punti_anomali": 0.35399305555555555
+        },
+        "deviazione_90@32": {
+          "trovate": 0.2833333333333333,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.10604166666666667,
+          "quota_punti_anomali": 0.018819444444444444
+        },
+        "deviazione_90@48": {
+          "trovate": 0.24,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.11628472222222219,
+          "quota_punti_anomali": 0.0171875
+        }
+      }
+    },
+    "300s_v4:best": {
+      "consecutive": {
+        "soglia_globale": 5.495260715484619,
+        "soglia_estrema": -14.526880362510681,
+        "celle": 2722,
+        "n_punti_soglie": 1904192,
+        "nessuna": {
+          "trovate": 0.10333333333333333,
+          "ritardo_mediano_punti": null,
+          "quota_punti_sospetti": 0.10652777777777779,
+          "quota_punti_anomali": 0.006423611111111112
+        },
+        "salto@32": {
+          "trovate": 0.07,
+          "ritardo_mediano_punti": 12.0,
+          "quota_punti_sospetti": 0.10770833333333334,
+          "quota_punti_anomali": 0.00826388888888889
+        },
+        "salto@48": {
+          "trovate": 0.7333333333333333,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.11798611111111112,
+          "quota_punti_anomali": 0.01576388888888889
+        },
+        "velocita_incoerente@32": {
+          "trovate": 0.98,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.5944791666666667,
+          "quota_punti_anomali": 0.665625
+        },
+        "velocita_incoerente@48": {
+          "trovate": 0.9633333333333334,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.4908680555555556,
+          "quota_punti_anomali": 0.5347222222222222
+        },
+        "giri_lenti@32": {
+          "trovate": 0.64,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.4240277777777777,
+          "quota_punti_anomali": 0.43302083333333335
+        },
+        "giri_lenti@48": {
+          "trovate": 0.7133333333333334,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.37625,
+          "quota_punti_anomali": 0.3641666666666667
+        },
+        "deviazione_90@32": {
+          "trovate": 0.16,
+          "ritardo_mediano_punti": 39.0,
+          "quota_punti_sospetti": 0.08930555555555554,
+          "quota_punti_anomali": 0.009340277777777777
+        },
+        "deviazione_90@48": {
+          "trovate": 0.6,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.10770833333333334,
+          "quota_punti_anomali": 0.013472222222222224
+        }
+      },
+      "scorrevole": {
+        "soglia_globale": 5.569589138031006,
+        "soglia_estrema": -14.159578075408936,
+        "celle": 2104,
+        "n_punti_soglie": 1076461,
+        "nessuna": {
+          "trovate": 0.12,
+          "ritardo_mediano_punti": null,
+          "quota_punti_sospetti": 0.11277777777777778,
+          "quota_punti_anomali": 0.007916666666666667
+        },
+        "salto@32": {
+          "trovate": 0.7233333333333334,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.12482638888888888,
+          "quota_punti_anomali": 0.01875
+        },
+        "salto@48": {
+          "trovate": 0.73,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.12447916666666667,
+          "quota_punti_anomali": 0.016145833333333335
+        },
+        "velocita_incoerente@32": {
+          "trovate": 0.9933333333333333,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.6771875,
+          "quota_punti_anomali": 0.7269444444444444
+        },
+        "velocita_incoerente@48": {
+          "trovate": 0.99,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.5341666666666667,
+          "quota_punti_anomali": 0.5621875
+        },
+        "giri_lenti@32": {
+          "trovate": 0.72,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.44614583333333335,
+          "quota_punti_anomali": 0.42239583333333336
+        },
+        "giri_lenti@48": {
+          "trovate": 0.7133333333333334,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.38840277777777776,
+          "quota_punti_anomali": 0.35520833333333335
+        },
+        "deviazione_90@32": {
+          "trovate": 0.66,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.1026736111111111,
+          "quota_punti_anomali": 0.01753472222222222
+        },
+        "deviazione_90@48": {
+          "trovate": 0.63,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.11069444444444443,
+          "quota_punti_anomali": 0.01493055555555556
+        }
+      }
+    },
+    "300s_v5:best": {
+      "consecutive": {
+        "soglia_globale": 6.45528964996338,
+        "soglia_estrema": -13.463864995002746,
+        "celle": 2722,
+        "n_punti_soglie": 1904192,
+        "nessuna": {
+          "trovate": 0.06333333333333334,
+          "ritardo_mediano_punti": null,
+          "quota_punti_sospetti": 0.0959375,
+          "quota_punti_anomali": 0.008888888888888889
+        },
+        "salto@32": {
+          "trovate": 0.04666666666666667,
+          "ritardo_mediano_punti": 15.5,
+          "quota_punti_sospetti": 0.09611111111111112,
+          "quota_punti_anomali": 0.0109375
+        },
+        "salto@48": {
+          "trovate": 0.92,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.10690972222222224,
+          "quota_punti_anomali": 0.020173611111111114
+        },
+        "velocita_incoerente@32": {
+          "trovate": 0.9933333333333333,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.5975000000000001,
+          "quota_punti_anomali": 0.6865972222222223
+        },
+        "velocita_incoerente@48": {
+          "trovate": 0.9933333333333333,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.49079861111111106,
+          "quota_punti_anomali": 0.5522569444444444
+        },
+        "giri_lenti@32": {
+          "trovate": 0.6666666666666666,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.44138888888888894,
+          "quota_punti_anomali": 0.46510416666666665
+        },
+        "giri_lenti@48": {
+          "trovate": 0.6833333333333333,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.3862847222222222,
+          "quota_punti_anomali": 0.39079861111111114
+        },
+        "deviazione_90@32": {
+          "trovate": 0.07,
+          "ritardo_mediano_punti": 21.0,
+          "quota_punti_sospetti": 0.07642361111111112,
+          "quota_punti_anomali": 0.00986111111111111
+        },
+        "deviazione_90@48": {
+          "trovate": 0.5366666666666666,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.09569444444444446,
+          "quota_punti_anomali": 0.0146875
+        }
+      },
+      "scorrevole": {
+        "soglia_globale": 6.498140335083008,
+        "soglia_estrema": -13.177648792266845,
+        "celle": 2104,
+        "n_punti_soglie": 1076461,
+        "nessuna": {
+          "trovate": 0.08333333333333333,
+          "ritardo_mediano_punti": null,
+          "quota_punti_sospetti": 0.09927083333333334,
+          "quota_punti_anomali": 0.007604166666666667
+        },
+        "salto@32": {
+          "trovate": 0.93,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.11097222222222224,
+          "quota_punti_anomali": 0.02
+        },
+        "salto@48": {
+          "trovate": 0.91,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.10996527777777776,
+          "quota_punti_anomali": 0.01788194444444444
+        },
+        "velocita_incoerente@32": {
+          "trovate": 0.9966666666666667,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.6758333333333333,
+          "quota_punti_anomali": 0.7375347222222222
+        },
+        "velocita_incoerente@48": {
+          "trovate": 0.9966666666666667,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.5298958333333333,
+          "quota_punti_anomali": 0.5713194444444444
+        },
+        "giri_lenti@32": {
+          "trovate": 0.6033333333333334,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.4520138888888889,
+          "quota_punti_anomali": 0.43322916666666667
+        },
+        "giri_lenti@48": {
+          "trovate": 0.65,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.39038194444444446,
+          "quota_punti_anomali": 0.3718402777777778
+        },
+        "deviazione_90@32": {
+          "trovate": 0.63,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.08583333333333333,
+          "quota_punti_anomali": 0.018298611111111113
+        },
+        "deviazione_90@48": {
+          "trovate": 0.5766666666666667,
+          "ritardo_mediano_punti": 0.0,
+          "quota_punti_sospetti": 0.09586805555555555,
+          "quota_punti_anomali": 0.018680555555555558
+        }
+      }
+    }
+  },
+  "secondi": 2191.4
+}

@@ -18,17 +18,28 @@ Lo split training/validation viene PRESERVATO: si leggono e riscrivono separatam
 Input:  dataset_pulito/30s/{training,validation}/block_*_clean_30s.csv
 Output: dataset_pulito/<N>s/{training,validation}/block_*_clean_<N>s.csv
 
-Uso:
-    python3 resample.py                 # cadenze di default (60..300s, fino a 5 min)
-    python3 resample.py 60 120 300      # cadenze custom
+I file gia' fatti si saltano (--rifai per rifarli, per esempio dopo un nuovo merge).
+
+Uso (dalla radice del repo):
+    python3 dataset_dnmk/locale/resample.py                       # cadenze di default (60..300s, fino a 5 min)
+    python3 dataset_dnmk/locale/resample.py --cadenze 60 120 300  # cadenze scelte
+    python3 dataset_dnmk/locale/resample.py --cadenze 300 --min-punti 32 --rifai
+    python3 dataset_dnmk/locale/resample.py --help                # tutte le opzioni
+Il comando di prima funziona ancora ("resample.py 60 120 300").
+Il filtro dei salti impossibili non serve qui: si fa in clean_ais.py a 30s e la
+decimazione non puo' crearne di nuovi (se nessun passo a 30s supera il limite, un
+passo piu' lungo non puo' superarlo: e' la somma dei passi brevi).
 """
 
 import os
 import sys
+import argparse
 import glob
 import calendar
 
-PULITO_DIR = "/Users/wax/Desktop/ais_model/dataset_dnmk/dataset_pulito"
+# Cartella del repository (percorsi relativi: niente iCloud / Desktop)
+REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+PULITO_DIR = os.path.join(REPO_DIR, "dataset_dnmk", "dataset_pulito")
 BASE_SEC   = 30
 INTERVALS  = [60, 90, 120, 150, 180, 210, 240, 270, 300]   # fino a 5 minuti
 
@@ -107,35 +118,57 @@ def resample_file(in_path, out_path, interval_sec, min_points):
     return kept_rows, kept_ships, dropped_ships
 
 
-def main():
-    intervals = [int(a) for a in sys.argv[1:]] or INTERVALS
+def parser_opzioni():
+    ap = argparse.ArgumentParser(
+        description="STEP 3 MARCS: deriva le cadenze piu' grosse dai blocchi a 30s, per decimazione.")
+    ap.add_argument("cadenze_vecchie", nargs="*", type=int, metavar="CADENZA",
+                    help="come --cadenze (forma vecchia: resample.py 60 120 300)")
+    ap.add_argument("--cadenze", nargs="+", type=int, default=None,
+                    help=f"cadenze da produrre in secondi (default {' '.join(map(str, INTERVALS))})")
+    ap.add_argument("--base", type=int, default=BASE_SEC,
+                    help=f"cadenza dei blocchi di partenza (default {BASE_SEC})")
+    ap.add_argument("--pulito", default=PULITO_DIR,
+                    help="cartella dei dati puliti (default dataset_dnmk/dataset_pulito)")
+    ap.add_argument("--min-punti", type=int, default=MIN_POINTS,
+                    help=f"navi con meno punti nella cadenza nuova escono (default {MIN_POINTS}, come seq_len)")
+    ap.add_argument("--rifai", action="store_true", help="rifa' anche i file gia' prodotti")
+    return ap
+
+
+def main(argv=None):
+    a = parser_opzioni().parse_args(argv)
+    intervals = (a.cadenze or []) + a.cadenze_vecchie or INTERVALS
+    piccole = [c for c in intervals if c <= a.base]
+    if piccole:
+        raise SystemExit(f"cadenze {piccole} non piu' grosse della base {a.base}s: non si ottengono decimando")
+    base_sec, pulito_dir, min_points = a.base, a.pulito, a.min_punti
 
     for split in SPLITS:
-        base_dir = os.path.join(PULITO_DIR, f"{BASE_SEC}s", split)
+        base_dir = os.path.join(pulito_dir, f"{base_sec}s", split)
         # Solo i block_ del merge — i daily aisdk-* sono intermedi, vanno ignorati.
-        files = sorted(glob.glob(os.path.join(base_dir, f"block_*_clean_{BASE_SEC}s.csv")))
+        files = sorted(glob.glob(os.path.join(base_dir, f"block_*_clean_{base_sec}s.csv")))
         if not files:
             print(f"[ATTENZIONE] Nessun block_ in {base_dir} (esegui prima merge_ais.py)")
             continue
 
         print(f"\n##### split: {split}  ({len(files)} block) #####")
         for interval in intervals:
-            out_dir = os.path.join(PULITO_DIR, f"{interval}s", split)
+            out_dir = os.path.join(pulito_dir, f"{interval}s", split)
             os.makedirs(out_dir, exist_ok=True)
             print(f"  === {interval}s ===")
             for f in files:
-                label    = os.path.basename(f).replace(f"_clean_{BASE_SEC}s.csv", "")
+                label    = os.path.basename(f).replace(f"_clean_{base_sec}s.csv", "")
                 out_path = os.path.join(out_dir, f"{label}_clean_{interval}s.csv")
 
-                if os.path.exists(out_path):
+                if os.path.exists(out_path) and not a.rifai:
                     print(f"    [SKIP] {label} -> {interval}s gia' esistente")
                     continue
 
                 kept_rows, kept_ships, dropped_ships = resample_file(
-                    f, out_path, interval, MIN_POINTS,
+                    f, out_path, interval, min_points,
                 )
                 print(f"    {label}: {kept_rows:>10,} righe, {kept_ships:>6,} navi "
-                      f"(scartate {dropped_ships:,} < {MIN_POINTS} ping)")
+                      f"(scartate {dropped_ships:,} < {min_points} ping)")
 
     print("\nFatto.")
 
