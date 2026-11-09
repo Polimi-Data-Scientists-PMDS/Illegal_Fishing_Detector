@@ -849,9 +849,41 @@ Quello che segue è la descrizione della proposta com'era prima di applicarla. L
 
 Con più storia i punteggi sono un po' più stretti: la soglia da 16–25 sta 3–5 punti più in alto in tutti e 4 i semi (sulla v9c 48 1–3 punti, stessa direzione), e quella di oggi è quindi un po' larga per le tracce lunghe. La differenza è piccola: 2–4 punti in più sui giri e 0,1–0,2 di falsi allarmi. La sola origine 25 lascia troppo pochi punti per un quantile così basso, e la soglia cambia molto da un seme all'altro. **Propongo le origini con almeno 16 punti di storia**, come per l'ELBO (`origine_min = STORIA_MIN_SOGLIE` in `soglie_da_validazione` con la finestra scorrevole). Non l'ho cambiato: decidi tu.
 
+### 10.13 Bivi: quanto pesano e cosa li separa (9 novembre)
+
+Nel visore, dove le navi si dividono in due vie, la v9c prevede una via di mezzo. Domande: quanto conta, e si può capire prima quale via prenderà la nave?
+
+Misura (`biforcazioni.py` nello scratchpad, dati a 300 s di training e validazione, solo navi ad almeno 2 nodi):
+- gruppo = casella di 0,05° × 16 direzioni, con almeno 40 punti di training. Per ogni punto si guarda l'angolo dello spostamento dopo 30 minuti o 1 ora rispetto alla rotta di partenza.
+- bivio = gli angoli del gruppo si dividono in due mucchi distanti almeno 20° e ben separati (il più piccolo almeno il 15%).
+- previsioni confrontate sulla validazione: va dritta, media del gruppo (quello che fa la tabella corrente), ramo più comune, ramo scelto dalla direzione di arrivo, dalla casella di 30 minuti prima o dalla velocità, e il ramo giusto (un limite: lo sa solo chi conosce il futuro).
+
+Risultati a 1 ora, caselle di 0,05° (errori in metri):
+
+| previsione | bivi: mediana | bivi: media | tutti i gruppi: media | ramo indovinato |
+|---|---|---|---|---|
+| va dritta | 7.969 | 10.794 | 4.702 | |
+| media del gruppo | 4.117 | 5.568 | 2.860 | |
+| ramo più comune | 2.873 | 5.426 | 2.852 | 75% |
+| ramo dalla direzione di arrivo | 2.798 | 5.274 | 2.843 | 76% |
+| ramo dalla casella di 30 min prima | 2.784 | 5.227 | 2.840 | 77% |
+| ramo dalla velocità | 2.785 | 5.194 | 2.838 | 76% |
+| ramo giusto (limite) | 2.141 | 3.402 | 2.733 | 100% |
+
+- I bivi sono l'8% dei gruppi. Ci cade il 4,1% dei punti di validazione, che fanno l'11% dell'errore. A 30 minuti: 5% dei gruppi, 2,8% dei punti, 9% dell'errore. Con caselle di 0,1° i risultati sono gli stessi.
+- Nei bivi la via di mezzo sbaglia più che scegliere un ramo: il ramo più comune toglie il 30% dell'errore mediano (da 4,1 a 2,9 km), il ramo giusto il 48%.
+- Direzione di arrivo, casella di 30 minuti prima e velocità quasi non aiutano: indovinano il ramo il 76–77% delle volte, contro il 75% del ramo più comune. Quello che separa i rami non sta nella traccia della nave.
+- Sul totale il guadagno è piccolo: anche sapendo il ramo giusto l'errore medio a 1 ora scende solo del 4% (da 2.860 a 2.733 m). Il bivio conta di più per il rilevatore: una nave che prende il ramo meno comune non deve sembrare fuori rotta.
+
+Due casi del visore:
+- traccia 12 (MMSI 538004060), punto 110, a 53,91 N 7,68 E, rotta 80°: la nave gira a destra di 64° e il modello va dritto come "va dritta". Nei dati di training, le navi in quel punto verso ENE (519 punti) vanno dritte nell'89% dei casi e girano a destra di più di 30° solo nell'1%. Non è un bivio della tabella ma una manovra rara: il modello fa quello che fanno quasi tutte. Potrebbe saperlo solo dal tipo di nave o dalla destinazione.
+- traccia 19 (MMSI 246184000, 3,2 nodi, 17 ore): va avanti e indietro su tratti paralleli. Ha 20 punti sospetti (gialli), quasi tutti sulle virate di fine tratto, e nessuna anomalia. Dal punto 142 il modello sbaglia di 131 m a 30 minuti e di 39 m a 1 ora ("va dritta" 460 e 1.057 m), ma di 4,2 km a 2 ore ("va dritta" 2,0 km).
+
+Cosa servirebbe: tipo di nave, lunghezza, pescaggio, destinazione e stato di navigazione. Sono nei file grezzi della DMA, non nei dati puliti (§10.1). `colonne_extra.py` è pronto per stato di navigazione, ROT, prua, tipo, lunghezza e larghezza; pescaggio e destinazione non li prende ancora.
+
 ## 11. Cosa resta da decidere
 
-- **Download dei 66 file AIS giornalieri** (circa 600 MB l'uno, uno alla volta, cancellati dopo l'uso) per avere stato di navigazione, ROT, prua, tipo e lunghezza della nave (§10.1). Chiesto, nessuna risposta: non scaricato.
+- **Download dei 66 file AIS giornalieri** (circa 600 MB l'uno, uno alla volta, cancellati dopo l'uso) per avere stato di navigazione, ROT, prua, tipo e lunghezza della nave (§10.1). Chiesto, nessuna risposta: non scaricato. Dopo il download si rifà la misura dei bivi (§10.13) con il tipo di nave e la destinazione come chiave, per vedere se separano i rami prima di toccare il modello.
 - **"Fermi fuori"** (§10.4): già nel codice del repository con i test; si spegne con `SOG_FERMO_CONTRARIO = None`. Da confermare.
 - **Quale modello adottare.** La mia proposta è la v9c a 36 epoche (`300s_v9c_36`, §10.10 e §10.11): previsione molto migliore, ELBO migliore, più salti, giri lenti e virate trovati, con falsi allarmi simili alla v5. La v6 si può lasciare da parte. La continuazione a 48 epoche (`300s_v9c_48`) ha l'ELBO un po' migliore ma non trova di più (un po' meno salti): resta la 36.
 - ~~Portare la v9c nel codice del repository~~: **fatto il 9 novembre mattina** (§10.12), con 16 traiettorie e i test nuovi in `test/test_v9c_orizzonte.py` (commit `5ab65b3`). Resta a parte allenare la v9c con lo script ufficiale e su Colab, che per usare il modello già allenato non serve.
