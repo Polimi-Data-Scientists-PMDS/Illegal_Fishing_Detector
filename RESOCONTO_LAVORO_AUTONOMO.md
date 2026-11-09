@@ -881,9 +881,47 @@ Due casi del visore:
 
 Cosa servirebbe: tipo di nave, lunghezza, pescaggio, destinazione e stato di navigazione. Sono nei file grezzi della DMA, non nei dati puliti (§10.1). `colonne_extra.py` è pronto per stato di navigazione, ROT, prua, tipo, lunghezza e larghezza; pescaggio e destinazione non li prende ancora.
 
+### 10.14 Un giorno di file grezzi: i campi che ci sono davvero (22 gennaio 2025)
+
+Con l'ok dell'utente ho scaricato un solo giorno, `aisdk-2025-01-22.zip`: 580 MB, 23 secondi di download, 3 GB una volta estratto. È il giorno della traccia 19 del visore. L'ho letto senza estrarlo con `campi_grezzi.py` (nello scratchpad, 5 minuti) e poi l'ho cancellato. Restano `campi_2025-01-22.json` e `navi_2025-01-22.csv` (una riga per nave: tipo, classe, lunghezza, larghezza, pescaggio, destinazione, stati).
+
+Le colonne del file sono 26: `# Timestamp`, `Type of mobile`, `MMSI`, `Latitude`, `Longitude`, `Navigational status`, `ROT`, `SOG`, `COG`, `Heading`, `IMO`, `Callsign`, `Name`, `Ship type`, `Cargo type`, `Width`, `Length`, `Type of position fixing device`, `Draught`, `Destination`, `ETA`, `Data source type`, `A`, `B`, `C`, `D`. Noi ne teniamo 6.
+
+Quanto sono piene, sui punti del nostro dataset di quel giorno (435.684 punti di 2.745 navi; tra parentesi quelli in movimento, SOG ≥ 2: 140.235 punti di 1.646 navi):
+
+| campo | punti con il valore |
+|---|---|
+| tipo di nave | 97,8% (98,6%) |
+| lunghezza | 96,5% (98,4%) |
+| pescaggio | 73,7% (86,9%) |
+| destinazione | 72,5% (87,0%) |
+
+- Tipi dei punti in movimento: merci 37,6%, pesca 21,6%, cisterne 15,3%, passeggeri 10,6%, poi altri sotto il 3% (dragaggio, mezzi veloci, rimorchiatori, pilotine, militari).
+- Tutto il file: 3.562 navi Class A/B, 486 di tipo pesca. Le Class B sono 671 e quasi tutte da diporto, a vela o da pesca (105).
+- Lo stato "Engaged in fishing" lo dichiarano almeno una volta 251 navi, 215 delle quali di tipo pesca. Non è affidabile da solo: meno della metà dei pescherecci lo usa.
+- La destinazione è testo libero: codici di porto (`DEBRE`), nomi (`AALBORG`) o frasi (`FISHINGGROUNDS`).
+
+Le tracce del visore che trasmettono quel giorno:
+
+| traccia | tipo | dimensioni | destinazione | stato dichiarato |
+|---|---|---|---|---|
+| 10 | passeggeri | 200 × 28 m | `SETRG<>DERSK` (Trelleborg–Rostock) | in navigazione a motore |
+| 12 | merci | 190 × 24 m | `DEBRE` (Brema) | ormeggiata |
+| 14 | merci | 90 × 13 m | `AALBORG` | ormeggiata |
+| 16 | merci | 88 × 12 m | `DEPUT` | in navigazione, ormeggiata, all'ancora |
+| 17 | pesca | 17 × 6 m | `BONNERUP STRAD` | "Engaged in fishing" tutto il giorno |
+| 18 | mezzo veloce | 26 × 11 m | `DANTYSC/ESBJERG` (parco eolico DanTysk) | in navigazione a motore |
+| 19 | pesca | 24 × 6 m | `FISHINGGROUNDS` | "in navigazione a motore" tutto il giorno |
+
+- La traccia 19, quella a zig-zag, è un peschereccio. Va avanti e indietro come chi pesca, ma dichiara "in navigazione a motore": un altro esempio che lo stato non basta.
+- La traccia 12 è la nave del §10.13 che gira a destra a 53,91 N 7,68 E. È un mercantile di 190 m e il 22 gennaio è ormeggiato con destinazione Brema. Se il 16 andava a Brema, la svolta verso sud-est è la strada per il Weser. La destinazione di quel giorno sta nel file del 16, che non ho scaricato.
+- Le tracce 10 (traghetto) e 18 (mezzo veloce del parco eolico) spiegano i loro andirivieni.
+
+Per usare questi campi nel modello o nella misura dei bivi servono tutti i 66 giorni: il tipo è per nave, e le sequenze di oggi (`sequences.npz`) non hanno l'MMSI. A questa velocità sono circa 25 minuti di download e qualche ora di lettura, un giorno alla volta.
+
 ## 11. Cosa resta da decidere
 
-- **Download dei 66 file AIS giornalieri** (circa 600 MB l'uno, uno alla volta, cancellati dopo l'uso) per avere stato di navigazione, ROT, prua, tipo e lunghezza della nave (§10.1). Chiesto, nessuna risposta: non scaricato. Dopo il download si rifà la misura dei bivi (§10.13) con il tipo di nave e la destinazione come chiave, per vedere se separano i rami prima di toccare il modello.
+- **Download dei 66 file AIS giornalieri** (circa 600 MB l'uno, uno alla volta, cancellati dopo l'uso) per avere stato di navigazione, ROT, prua, tipo e lunghezza della nave (§10.1). Il 9 novembre, con l'ok dell'utente, scaricato un giorno solo per vedere i campi (§10.14); gli altri 65 no. Dopo il download si rifà la misura dei bivi (§10.13) con il tipo di nave e la destinazione come chiave, per vedere se separano i rami prima di toccare il modello.
 - **"Fermi fuori"** (§10.4): già nel codice del repository con i test; si spegne con `SOG_FERMO_CONTRARIO = None`. Da confermare.
 - **Quale modello adottare.** La mia proposta è la v9c a 36 epoche (`300s_v9c_36`, §10.10 e §10.11): previsione molto migliore, ELBO migliore, più salti, giri lenti e virate trovati, con falsi allarmi simili alla v5. La v6 si può lasciare da parte. La continuazione a 48 epoche (`300s_v9c_48`) ha l'ELBO un po' migliore ma non trova di più (un po' meno salti): resta la 36.
 - ~~Portare la v9c nel codice del repository~~: **fatto il 9 novembre mattina** (§10.12), con 16 traiettorie e i test nuovi in `test/test_v9c_orizzonte.py` (commit `5ab65b3`). Resta a parte allenare la v9c con lo script ufficiale e su Colab, che per usare il modello già allenato non serve.
