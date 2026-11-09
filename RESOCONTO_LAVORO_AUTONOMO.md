@@ -919,6 +919,113 @@ Le tracce del visore che trasmettono quel giorno:
 
 Per usare questi campi nel modello o nella misura dei bivi servono tutti i 66 giorni: il tipo è per nave, e le sequenze di oggi (`sequences.npz`) non hanno l'MMSI. A questa velocità sono circa 25 minuti di download e qualche ora di lettura, un giorno alla volta.
 
+### 10.15 I 66 giorni di file grezzi: le colonne in più su tutte le sequenze (9 novembre)
+
+Con l'ok dell'utente ho scaricato tutti i 66 giorni dei 6 blocchi, uno alla volta, cancellando ogni zip dopo l'uso (`esperimenti/colonne_extra.py`). Sono 34,9 milioni di punti a 300 s, abbinati al 100% in ogni giorno. Le colonne in più occupano 240 MB in `dataset_dnmk/dataset_pulito/300s_extra/`, fuori da git.
+
+- **Navi:** la tabella `navi.csv` ha 31.130 navi; il tipo è noto per l'87% e i pescherecci sono 1.538.
+- **MMSI:** le sequenze della v3 non avevano l'MMSI. Le ho rifatte con la funzione del training, registrando MMSI e ora di ogni punto (`sequenze_mmsi.py`). Sono identiche a quelle salvate: training 392.144, validazione 96.885, test 199.126 (6 blocchi).
+- **Colonne in più:** `sequenze_extra.py` attacca a ogni sequenza tipo, categoria, classe, lunghezza e larghezza della nave, e a ogni punto stato di navigazione, ROT, prua, pescaggio e destinazione. Gli stati diversi sono 15, le destinazioni 9.752.
+
+Quanto sono piene le colonne nel training:
+
+| campo | dove c'è |
+|---|---|
+| tipo di nave | 99% delle sequenze |
+| stato di navigazione | 80% dei punti |
+| prua | 80% dei punti |
+| pescaggio | 74% dei punti |
+| destinazione | 73% dei punti |
+| ROT | 71% dei punti |
+
+Categorie delle sequenze di training: merci 27,2%, diporto 15,4%, pesca 13,5%, passeggeri 13,1%, cisterne 12,8%, servizio 12,3%, altro 4,6%, sconosciuto 1,0%.
+
+### 10.16 Bivi: tipo di nave e destinazione aiutano poco
+
+Ho rifatto la misura del §10.13 (`bivi_campi.py`) usando i campi nuovi per scegliere il ramo. Risultati a 1 ora, caselle di 0,05°:
+
+| ramo scelto da | ramo indovinato | indovinato dove il campo c'è | errore mediano nei bivi | errore medio su tutti |
+|---|---|---|---|---|
+| ramo più comune | 74,5% | | 2.873 m | 2.852 m |
+| tipo di nave | 77,8% | 79,7% (88% dei bivi) | 2.712 m | 2.824 m |
+| destinazione | 76,4% | 87,7% (19% dei bivi) | 2.762 m | 2.833 m |
+| destinazione, se manca il tipo | 79,1% | 81,1% (88% dei bivi) | 2.648 m | 2.815 m |
+| ROT | 74,6% | 76,5% | 2.820 m | 2.848 m |
+| stato di navigazione | 74,3% | 75,5% | 2.847 m | 2.848 m |
+| ramo giusto (limite) | 100% | | 2.141 m | 2.733 m |
+
+- **Destinazione:** quando c'è indovina il ramo l'88% delle volte, ma c'è solo in un bivio su cinque.
+- **Tipo di nave:** aiuta un po', 78% contro 75%.
+- **ROT, prua e stato:** non aiutano. Dicono cosa fa la nave adesso, non dove andrà.
+- **Sul totale il guadagno resta piccolo:** l'errore medio a 1 ora scende dell'1,3% (da 2.852 a 2.815 m). A 30 minuti il quadro è lo stesso (ramo indovinato 78,6% contro 74,8%), e anche con caselle di 0,1°.
+
+### 10.17 Tabella corrente separata per tipo di nave, senza rete
+
+`tabella_per_tipo.py`: la tabella corrente della v9c (§10.8) contata a parte per ogni gruppo di navi. Dove il gruppo ha pochi punti si passa alla tabella unica ("poi unica"), oppure si alternano i livelli delle due tabelle ("alternata"). La prova usa la sola regola, senza rete, su 119.081 partenze in movimento della validazione.
+
+| previsione (mediana) | 30 min | 1 h | 1 h, p90 | 1 h, quando la nave gira |
+|---|---|---|---|---|
+| va dritta | 598 m | 2.199 m | 13.440 m | 8.713 m |
+| tabella unica (v9c) | 522 m | 1.445 m | 10.504 m | 5.143 m |
+| **4 gruppi, poi unica** | **510 m** | **1.402 m** | **10.137 m** | **4.974 m** |
+| 8 categorie, poi unica | 513 m | 1.417 m | 10.156 m | 5.030 m |
+| pesca o no, poi unica | 512 m | 1.415 m | 10.455 m | 5.113 m |
+| 3 lunghezze, poi unica | 513 m | 1.414 m | 10.314 m | 5.007 m |
+| 4 gruppi × 3 lunghezze, poi unica | 512 m | 1.408 m | 10.143 m | 5.002 m |
+
+- **I 4 gruppi:** altre (sconosciuto, diporto, servizio, altro), pesca, merci e cisterne, passeggeri.
+- **Il migliore** è "4 gruppi, poi unica": −3% a 1 ora (1.402 contro 1.445 m) e −3% sulle navi che girano. Le versioni "alternata" vanno sempre un po' peggio.
+- **Per categoria**, errore mediano a 1 ora, 4 gruppi contro tabella unica:
+  - meglio: merci 916 contro 962 m, cisterne 1.010 contro 1.056, passeggeri 6.440 contro 7.385, diporto 2.189 contro 2.247;
+  - peggio: pesca 1.984 contro 1.919, servizio 3.288 contro 3.072, altro 4.355 contro 3.939.
+- **Pesca:** la previsione migliore resta "va dritta" (1.894 m). Le rotte delle altre navi non servono a un peschereccio, e nemmeno la tabella dei soli pescherecci.
+
+### 10.18 Rilevatore della v9c 36 per tipo di nave
+
+`falsi_per_tipo.py` divide per tipo e lunghezza della nave i risultati dei 4 campioni del §10.11: rilevamento di oggi, con orizzonte e buchi contati a parte. I totali sono quelli del §10.11.
+
+| categoria | sequenze normali in movimento | falsi allarmi | sequenze con anomalia | salti | velocità | giri lenti | virate di 90° |
+|---|---|---|---|---|---|---|---|
+| tutte | 7.110 | 3,0% | 4.000 | 91,0% | 94,0% | 68,0% | 66,4% |
+| merci | 2.717 | 1,7% | 1.715 | 94,8% | 96,4% | 80,3% | 85,1% |
+| cisterne | 1.099 | 0,6% | 744 | 94,9% | 98,8% | 84,8% | 87,5% |
+| pesca | 1.116 | 3,5% | 638 | 93,6% | 95,6% | 53,4% | 15,8% |
+| passeggeri | 848 | 4,4% | 386 | 76,2% | 75,9% | 43,0% | 66,1% |
+| servizio | 827 | 5,2% | 330 | 80,9% | 91,2% | 40,3% | 36,4% |
+| altro | 376 | 8,8% | 152 | 77,6% | 88,8% | 40,1% | 42,1% |
+| diporto | 92 | 4,3% | 25 | 88% | 92% | 32% | 4% |
+| sotto 30 m | 1.697 | 5,3% | 748 | 84,9% | 91,3% | 44,7% | 17,4% |
+| 30–120 m | 2.912 | 3,1% | 1.597 | 92,3% | 92,9% | 66,4% | 65,7% |
+| 120 m e più | 2.438 | 1,1% | 1.632 | 92,5% | 96,4% | 81,0% | 90,3% |
+
+I numeri sono la somma dei 4 campioni. Le sequenze di diporto in movimento sono poche e quelle con anomalia solo 25: per il diporto i numeri sono indicativi. Falsi allarmi sulle navi lente: 0,4% in tutto.
+
+- **Merci e cisterne:** pochi falsi allarmi (0,6–1,7%) e quasi tutte le anomalie prese, virate comprese (85–88%).
+- **Pescherecci:** salti e velocità presi (94–96%), ma giri solo al 53% e virate al 16%. Per un peschereccio girare è normale, e il modello lo ha imparato.
+- **Passeggeri, servizio e altro:** più falsi allarmi (4–9%) e meno anomalie prese, anche tra i salti (76–81%). Traghetti e mezzi di servizio vanno avanti e indietro e cambiano spesso rotta.
+- **Lunghezza:** sotto i 30 m falsi 5,3% e virate 17%; da 120 m in su falsi 1,1% e virate 90%.
+
+**Soglie dell'orizzonte per gruppo** (`soglie_per_tipo.py`): ogni gruppo ha la sua soglia con la stessa quota di falsi, invece di una soglia sola per tutti. Non cambia niente. Con q 5·10⁻⁴ i falsi restano al 3,0%; i giri passano dal 68,0% al 68,5% e le virate dal 66,4% al 66,7%. Con q 7·10⁻⁴ e 10⁻³ è lo stesso. Scartate.
+
+### 10.19 Errori di previsione della v9c 36 per tipo di nave
+
+`errori_per_tipo.py` usa la stessa misura del training (partenza al punto 19, 12 passi, finestre in navigazione), ma su tutta la validazione: 59.023 finestre. Errori mediani:
+
+| categoria | finestre | 30 min: modello | 30 min: va dritta | 1 h: modello | 1 h: va dritta | modello meglio a 1 h |
+|---|---|---|---|---|---|---|
+| tutte | 59.023 | 516 m | 594 m | 1.392 m | 2.195 m | 65% |
+| merci | 22.545 | 369 m | 392 m | 977 m | 1.392 m | 63% |
+| cisterne | 9.050 | 399 m | 444 m | 1.071 m | 1.591 m | 64% |
+| diporto | 8.508 | 792 m | 889 m | 2.166 m | 2.692 m | 63% |
+| pesca | 7.741 | 528 m | 495 m | 1.807 m | 1.903 m | 63% |
+| passeggeri | 6.054 | 1.401 m | 3.280 m | 3.239 m | 10.889 m | 81% |
+| servizio | 3.253 | 854 m | 1.159 m | 2.520 m | 4.454 m | 69% |
+| altro | 1.539 | 790 m | 1.115 m | 2.190 m | 4.881 m | 70% |
+
+- **Pesca:** è l'unico caso in cui il modello a 30 minuti fa peggio di "va dritta" (528 contro 495 m), e anche a 1 ora vince di poco (1.807 contro 1.903 m).
+- **Passeggeri:** errori più grandi di tutti (3,2 km a 1 ora), ma è dove il modello batte di più la regola: i traghetti girano sempre negli stessi porti.
+- **Partenza al punto 10:** stessi numeri.
+
 ## 11. Cosa resta da decidere
 
 - **Download dei 66 file AIS giornalieri** (circa 600 MB l'uno, uno alla volta, cancellati dopo l'uso) per avere stato di navigazione, ROT, prua, tipo e lunghezza della nave (§10.1). Il 9 novembre, con l'ok dell'utente, scaricato un giorno solo per vedere i campi (§10.14); gli altri 65 no. Dopo il download si rifà la misura dei bivi (§10.13) con il tipo di nave e la destinazione come chiave, per vedere se separano i rami prima di toccare il modello.

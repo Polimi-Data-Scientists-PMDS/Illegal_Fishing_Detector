@@ -10,7 +10,10 @@ Gli script delle prove e i loro risultati, tenuti nel branch per poter rifare og
 - `bivi_campi.py`: misura dei bivi (§10.13) con tipo, destinazione, ROT, prua, stato, lunghezza e pescaggio come chiavi per scegliere il ramo.
 - `tabella_per_tipo.py`: tabella corrente separata per gruppo di navi contro quella unica della v9c, come previsione senza rete.
 - `falsi_per_tipo.py`: falsi allarmi e anomalie perse del rilevatore della v9c 36 per tipo e lunghezza di nave.
-- `errori_per_tipo.py`: errori di previsione della v9c 36 e della regola "va dritta" per tipo e lunghezza di nave.
+- `errori_per_tipo.py`: errori di previsione di un modello (v9c o v10) e della regola "va dritta" per tipo e lunghezza di nave.
+- `soglie_per_tipo.py`: soglia dell'orizzonte separata per gruppo di navi, contro la soglia unica (§10.18; nessun guadagno).
+- `esperimento_v10.py`: v10 = v9c 36 con tipo e lunghezza della nave in ingresso e tabella corrente per gruppo di navi (§10.20). `--fumo` fa i controlli di avvio, `--completo` il training.
+- `rilevatore_v10.py`: il rilevamento della v10 fatto come quello della v9c 36 (`storico_8_9_novembre/rilevatore_fuso.py`), poi si legge con `falsi_per_tipo.py --dati ... --modello ...`.
 
 Gli script si lanciano dalla radice del repo con `~/codici/venv_marcs/bin/python esperimenti/<script>.py`. Quelli dello storico si lanciano dalla loro cartella.
 
