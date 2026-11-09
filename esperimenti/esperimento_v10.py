@@ -78,11 +78,15 @@ def con_extra(x, extra):
 
 
 # ----------------------------------------------------------------------------- tabella
-def costruisci_tabella():
+def costruisci_tabella(escluse=None):
+    """escluse: gruppi (indici in GRUPPI["nomi"]) senza tabella propria, che usano quella unica (v10b)."""
     raw, m = tp.dati_training()
     cat = np.load(EXTRA / "sequenze_extra_training.npz")["categoria"].astype(np.int64)
+    gruppi = tp.costruisci(raw, m, GRUPPO_DI[cat])
+    if escluse:
+        gruppi = tp.togli_gruppi(gruppi, list(escluse))
     return {"S": tp.PAR["settori"], "parametri": dict(tp.PAR), "nomi_gruppi": GRUPPI["nomi"],
-            "gruppi": tp.costruisci(raw, m, GRUPPO_DI[cat]), "unica": tp.costruisci(raw, m, None)}
+            "gruppi": gruppi, "unica": tp.costruisci(raw, m, None)}
 
 
 def salva_tabella(tab, percorso):
@@ -411,14 +415,14 @@ def fumo():
 
 
 # ----------------------------------------------------------------------------- training
-def completo(cartella, lr=5e-5, epoche=12, pazienza=3, lr_pazienza=2):
-    """Fine-tuning dalla v9c 36, stesso ciclo di esperimento_v9.completo."""
+def completo(cartella, lr=5e-5, epoche=12, pazienza=3, lr_pazienza=2, escluse=None):
+    """Fine-tuning dalla v9c 36, stesso ciclo di esperimento_v9.completo. escluse: vedi costruisci_tabella."""
     out = e6.CK / cartella
     wdir = out / "weights"
     wdir.mkdir(parents=True, exist_ok=True)
     pesi0 = V9C / "weights" / "weights_best.weights.h5"
     if not (out / "tabella_corrente.npz").exists():
-        salva_tabella(costruisci_tabella(), out / "tabella_corrente.npz")
+        salva_tabella(costruisci_tabella(escluse), out / "tabella_corrente.npz")
     tab = leggi_tabella(out / "tabella_corrente.npz")
     conf = conf_base()
     conf_out = e6.leggi(V9C)
@@ -427,6 +431,7 @@ def completo(cartella, lr=5e-5, epoche=12, pazienza=3, lr_pazienza=2):
     conf_out["base_corrente"] = {"file": "tabella_corrente.npz", **tab["parametri"], "fonte": str(e6.V3 / "sequences.npz"),
                                  "fiducia": True, "fiducia_previsione": 1.0, "gruppi": tab["nomi_gruppi"],
                                  "categoria_gruppo": dict(zip(CATEGORIE, GRUPPO_DI.tolist())),
+                                 "gruppi_senza_tabella": [GRUPPI["nomi"][g] for g in (escluse or [])],
                                  "ordine": "casella del gruppo (0,02 -> 0,1), poi casella di tutte le navi"}
     conf_out["colonne_extra"] = {"nomi": NOMI_EXTRA, "categorie": CATEGORIE, "nascosti": 32,
                                  "lunghezza": "log(1+L)/log(401), L tagliata a 400 m",
@@ -530,8 +535,10 @@ if __name__ == "__main__":
     ap.add_argument("--cartella", default="300s_v10")
     ap.add_argument("--epoche", type=int, default=12)
     ap.add_argument("--lr", type=float, default=5e-5)
+    ap.add_argument("--escludi", type=int, nargs="*", default=[],
+                    help="gruppi senza tabella propria (v10b: 0 1 = altre e pesca usano la tabella unica)")
     a = ap.parse_args()
     if a.fumo:
         fumo()
     if a.completo:
-        completo(a.cartella, lr=a.lr, epoche=a.epoche)
+        completo(a.cartella, lr=a.lr, epoche=a.epoche, escluse=a.escludi)

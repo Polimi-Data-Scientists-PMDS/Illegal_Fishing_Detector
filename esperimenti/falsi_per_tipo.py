@@ -130,7 +130,8 @@ def main():
         with np.errstate(invalid="ignore"):
             ris["per_lunghezza"][nome] = riga(nome, (ln >= a_) & (ln < b_), (lp >= a_) & (lp < b_))
     ris["per_lunghezza"]["non nota"] = riga("non nota", ~np.isfinite(ln), ~np.isfinite(lp))
-    out = QUI / "risultati" / f"falsi_per_tipo_{a.modello}.json"
+    altri = "" if dati.resolve() == DATI.resolve() else f"_{dati.name}"     # punteggi da un'altra cartella
+    out = QUI / "risultati" / f"falsi_per_tipo_{a.modello}{altri}.json"
     out.write_text(json.dumps(ris, indent=1, ensure_ascii=False))
     print(f"\n-> {out}", flush=True)
 

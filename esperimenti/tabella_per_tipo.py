@@ -38,7 +38,24 @@ GRUPPI = {
                  "di": {0: 0, 1: 1, 2: 2, 3: 2, 4: 3, 5: 0, 6: 0, 7: 0}},
     "8 categorie": {"nomi": CATEGORIE, "di": {i: i for i in range(8)}},
     "pesca o no": {"nomi": ["altre", "pesca"], "di": {i: int(i == 1) for i in range(8)}},
+    # dopo la v10 (§10.20): tabella per gruppo solo dove aiuta, per gli altri gruppi ("escluse") la tabella unica
+    "solo merci, cisterne e passeggeri": {"nomi": ["altre", "pesca", "merci e cisterne", "passeggeri"],
+                                          "di": {0: 0, 1: 1, 2: 2, 3: 2, 4: 3, 5: 0, 6: 0, 7: 0}, "escluse": [0, 1]},
+    "solo merci, cisterne, passeggeri e diporto": {"nomi": ["altre", "merci e cisterne", "passeggeri", "diporto"],
+                                                   "di": {0: 0, 1: 0, 2: 1, 3: 1, 4: 2, 5: 3, 6: 0, 7: 0},
+                                                   "escluse": [0]},
 }
+
+
+def togli_gruppi(tab, escluse):
+    """Toglie dalla tabella per gruppo le chiavi dei gruppi esclusi: per loro si passa alla tabella unica."""
+    livelli = []
+    for lv in tab["livelli"]:
+        tieni = ~np.isin(lv["chiavi"] % 16, escluse)
+        livelli.append({k: (v[tieni] if k != "passo" else v) for k, v in lv.items()})
+    return {"S": tab["S"], "livelli": livelli}
+
+
 FASCE_LUNGHEZZA = [30.0, 120.0]          # piccole / medie / grandi (non note: con le medie)
 
 
@@ -75,8 +92,25 @@ def costruisci(raw, m, gruppo_seq, par=PAR):
                 for nome, ang in (("sp", disp - cog), ("cog", cog1 - cog))}
         ok2 = n >= par["n_min"]
         a = n[ok2] / (n[ok2] + par["k_attenua"])
-        livelli.append({"passo": p, "chiavi": u[ok2], "d": giro["sp"][ok2] * a, "dc": giro["cog"][ok2] * a})
+        livelli.append({"passo": p, "chiavi": u[ok2], "d": giro["sp"][ok2] * a, "dc": giro["cog"][ok2] * a,
+                        "n": n[ok2]})
     return {"S": S, "livelli": livelli}
+
+
+def verso_unica(gruppi, unica, K):
+    """Caselle del gruppo con pochi punti tirate verso la tabella unica invece che verso "va dritta":
+    d = d_unica + w * (d_gruppo - d_unica), w = n / (n + K), allo stesso livello (§10.20).
+    Ogni casella del gruppo ha la sua casella unica (che ha almeno gli stessi punti)."""
+    ang = lambda x: np.angle(np.exp(1j * x))
+    livelli = []
+    for lg, lu in zip(gruppi["livelli"], unica["livelli"]):
+        ku = lg["chiavi"] // 16 * 16          # la tabella unica ha gruppo 0 nella chiave
+        j = np.searchsorted(lu["chiavi"], ku)
+        assert np.array_equal(lu["chiavi"][j], ku)
+        w = lg["n"] / (lg["n"] + K)
+        livelli.append(dict(lg, d=lu["d"][j] + w * ang(lg["d"] - lu["d"][j]),
+                            dc=lu["dc"][j] + w * ang(lg["dc"] - lu["dc"][j])))
+    return {"S": gruppi["S"], "livelli": livelli}
 
 
 def cerca(ordine, lat, lon, cog, grp):
@@ -147,6 +181,8 @@ def main():
     gr_va["4 gruppi x 3 lunghezze"] = gr_va["4 gruppi"] * 3 + gr_va["3 lunghezze"]
     for nome in gr_tr:
         tab[nome] = costruisci(raw, m, gr_tr[nome])
+        if GRUPPI.get(nome, {}).get("escluse"):
+            tab[nome] = togli_gruppi(tab[nome], GRUPPI[nome]["escluse"])
         print(f"  tabella {nome}: " + ", ".join(f"{lv['passo']}: {len(lv['chiavi']):,}" for lv in tab[nome]["livelli"]),
               flush=True)
     del raw, m

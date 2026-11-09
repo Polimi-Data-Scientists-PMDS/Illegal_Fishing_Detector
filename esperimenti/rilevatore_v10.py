@@ -5,10 +5,10 @@ Stesse sequenze (rilevatore_fuso.prepara, semi 0-3), stesse anomalie inserite, s
 e 8 traiettorie, stesse soglie calcolate da capo per ogni modello. Le colonne in piu' di una
 sequenza con anomalia sono quelle della nave da cui viene (tipo e lunghezza non cambiano).
 
-Con --anche-v9c ricalcola nello stesso momento anche la v9c 36 con rilevatore_fuso.calcola, per
-confrontare i due modelli con lo stesso codice di oggi.
+Con --v9c 300s_v9c_48 ... calcola sulle stesse sequenze anche quei modelli v9c con
+rilevatore_fuso.calcola (lo stesso codice usato per la v9c 36); --senza-v10 salta la v10.
 
-  python esperimenti/rilevatore_v10.py --cartella 300s_v10 [--pesi best] [--semi 0 1 2 3] [--anche-v9c]
+  python esperimenti/rilevatore_v10.py --cartella 300s_v10 [--pesi best] [--semi 0 1 2 3] [--v9c NOME ...] [--senza-v10]
 Uscita: <dati>/<cartella>_<pesi>[_semeN].npz, poi: python esperimenti/falsi_per_tipo.py --dati <dati> --modello ...
 """
 
@@ -267,7 +267,8 @@ def main():
     ap.add_argument("--pesi", default="best")
     ap.add_argument("--semi", type=int, nargs="+", default=[0, 1, 2, 3])
     ap.add_argument("--dati", default=str(ft.DATI.parent / "rilevatore_dati_v10"))
-    ap.add_argument("--anche-v9c", dest="anche_v9c", action="store_true")
+    ap.add_argument("--v9c", nargs="*", default=[])
+    ap.add_argument("--senza-v10", dest="senza_v10", action="store_true")
     a = ap.parse_args()
     dati = Path(a.dati)
     cov_test = extra_test()
@@ -275,10 +276,11 @@ def main():
         d = prepara(seed=seme)
         assert len(d.raw8) == len(cov_test)
         suff = "" if seme == 0 else f"_seme{seme}"
-        calcola(a.cartella, a.pesi, d, cov_test, dati, suff)
-        if a.anche_v9c:
+        if not a.senza_v10:
+            calcola(a.cartella, a.pesi, d, cov_test, dati, suff)
+        for nome in a.v9c:
             rf.DATI = dati
-            rf.calcola("300s_v9c_36:best", d, suff=suff)
+            rf.calcola(f"{nome}:best", d, suff=suff)
         print(f"seme {seme} fatto", flush=True)
 
 
