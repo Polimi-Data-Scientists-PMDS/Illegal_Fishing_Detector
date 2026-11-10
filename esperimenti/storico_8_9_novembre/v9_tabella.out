@@ -1,7 +1,0 @@
-TensorFlow version: 2.21.0
-GPU available: []
-  punti usati 8,202,460
-  livello 0.02: 265,321 caselle-settore con almeno 5 punti
-  livello 0.05: 159,774 caselle-settore con almeno 5 punti
-  livello 0.1: 80,214 caselle-settore con almeno 5 punti
-tabella salvata, regola su 7389 finestre: errore mediano 6 passi 509 m, 12 passi 1469 m (diagnosi_v9.py, due tabelle: 509 e 1469)

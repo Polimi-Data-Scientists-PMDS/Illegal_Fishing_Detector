@@ -1,5 +1,0 @@
-{
-  "nota": "stesse sequenze della v3 (non copiate per non occupare disco)",
-  "training": "/Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v3/sequences.npz",
-  "validazione": "/Users/wax/codici/Illegal_Fishing_Detector/training/checkpoints/300s_v3/sequences_validation.npz"
-}

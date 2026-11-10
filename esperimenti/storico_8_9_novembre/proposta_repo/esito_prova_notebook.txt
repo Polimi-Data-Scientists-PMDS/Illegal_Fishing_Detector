@@ -1,8 +1,0 @@
-test_celle_python_valido (__main__.TestNotebookProposta.test_celle_python_valido) ... ok
-test_costanti_uguali_agli_script (__main__.TestNotebookProposta.test_costanti_uguali_agli_script) ... ok
-test_funzioni_uguali_agli_script (__main__.TestNotebookProposta.test_funzioni_uguali_agli_script) ... ok
-test_niente_codice_vecchio (__main__.TestNotebookProposta.test_niente_codice_vecchio) ... ok
-test_notebook_con_tf_keras_come_su_colab (__main__.TestNotebookProposta.test_notebook_con_tf_keras_come_su_colab) ... ok
-Ran 5 tests in 26.867s
-OK
-modelli provati con tf_keras: ['v3', 'v5', 'v9c']

@@ -5,55 +5,32 @@ __pycache__/
 *.pyd
 *.egg-info/
 
-# Virtual env
+# Ambiente virtuale
 venv*/
 
 # Jupyter
 .ipynb_checkpoints/
 *.ipynb.bak
 
-# MacOS
+# macOS
 .DS_Store
 
 # Editor
 .vscode/
 .idea/
 
-# === Dataset (rigenerabili dalla pipeline, troppo grossi per git) ===
+# Dataset: si rigenerano con la pipeline dei dati (dataset_dnmk/locale), troppo grossi per git
 dataset_dnmk/dataset_completo/
 dataset_dnmk/dataset_pulito/
-dataset_dnmk/archive/
 
-# === Output del training ===
-# Per default, escludi tutti i checkpoint (rigenerabili dal training)
+# Modelli: in git solo il modello del repository (training/checkpoints/300s), senza le sequenze
+# (sequences.npz e sequences_validation.npz, che il training ricostruisce dai CSV) e senza i pesi
+# di ogni epoca
 training/checkpoints/*
-# Eccezione: includi il 300s (modello di riferimento)
-!training/checkpoints/300s
-# Ma sequences.npz del 300s comunque escluso (>100MB, limite GitHub)
-training/checkpoints/300s/sequences.npz
-# Modelli successivi (dal 9 novembre 2026): si tengono in git i file piccoli che servono
-# a usarli e a tornare indietro (configurazione, statistiche, tabella corrente, pesi
-# migliori, andamento del training). Sequenze, log lunghi e pesi di ogni epoca restano fuori.
-!training/checkpoints/300s_*/
-!training/checkpoints/30s_*_v*/
-training/checkpoints/300s_*/*
-training/checkpoints/30s_*_v*/*
-!training/checkpoints/300s_*/*.json
-!training/checkpoints/30s_*_v*/*.json
-!training/checkpoints/300s_*/training_log.csv
-!training/checkpoints/30s_*_v*/training_log.csv
-!training/checkpoints/300s_*/tabella_corrente.npz
-!training/checkpoints/300s_*/weights/
-!training/checkpoints/30s_*_v*/weights/
-training/checkpoints/300s_*/weights/*
-training/checkpoints/30s_*_v*/weights/*
-!training/checkpoints/300s_*/weights/weights_best.weights.h5
-!training/checkpoints/30s_*_v*/weights/weights_best.weights.h5
+!training/checkpoints/300s/
+training/checkpoints/300s/*.npz
+!training/checkpoints/300s/tabella_corrente.npz
+training/checkpoints/300s/weights/weights_epoch*.weights.h5
 
-training/archive/
-
-# === Valutazione: sequenze in cache (rigenerabili, grosse) ===
-valutazione/risultati/**/*.npz
-
-# copie del codice da cui girano i training lunghi (documentazione.md, Troubleshooting)
-training/in_corso_*/
+# Valutazione: sequenze dei blocchi in cache (valuta_modello.py le ricostruisce)
+valutazione/risultati/cache/

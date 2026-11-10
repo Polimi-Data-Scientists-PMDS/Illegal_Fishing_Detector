@@ -1,6 +1,0 @@
-TensorFlow version: 2.21.0
-GPU available: []
-v9c prova lambda 4.0, fiducia appresa: errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 548 m (3892) regola 582 m (5342), meglio nel 64%; 12 passi modello 1755 m (9358) regola 2165 m (13682), meglio nel 68%
-v9c prova lambda 4.0, fiducia fissa 0.0: errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 578 m (4635) regola 582 m (5342), meglio nel 58%; 12 passi modello 1984 m (11424) regola 2165 m (13682), meglio nel 61%
-v9c prova lambda 4.0, fiducia fissa 0.5: errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 543 m (3752) regola 582 m (5342), meglio nel 63%; 12 passi modello 1646 m (8889) regola 2165 m (13682), meglio nel 67%
-v9c prova lambda 4.0, fiducia fissa 1.0: errore mediano (p90) su 7389 finestre in navigazione: 6 passi modello 515 m (3467) regola 582 m (5342), meglio nel 59%; 12 passi modello 1446 m (8484) regola 2165 m (13682), meglio nel 65%

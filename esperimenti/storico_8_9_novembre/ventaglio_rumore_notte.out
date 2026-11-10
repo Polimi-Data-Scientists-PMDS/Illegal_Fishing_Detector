@@ -1,8 +1,0 @@
-TensorFlow version: 2.21.0
-GPU available: []
-300s_v5 +rumore  3 passi: vera dentro il raggio del 50% nel 44% dei casi, del 90% nel 81% | raggi mediani 159 / 606 m, errore del centro 210 m
-300s_v5 +rumore  6 passi: vera dentro il raggio del 50% nel 47% dei casi, del 90% nel 82% | raggi mediani 597 / 2327 m, errore del centro 752 m
-300s_v5 +rumore 12 passi: vera dentro il raggio del 50% nel 47% dei casi, del 90% nel 83% | raggi mediani 2334 / 7841 m, errore del centro 2963 m
-300s_v6 +rumore  3 passi: vera dentro il raggio del 50% nel 45% dei casi, del 90% nel 83% | raggi mediani 167 / 659 m, errore del centro 214 m
-300s_v6 +rumore  6 passi: vera dentro il raggio del 50% nel 49% dei casi, del 90% nel 84% | raggi mediani 628 / 2498 m, errore del centro 757 m
-300s_v6 +rumore 12 passi: vera dentro il raggio del 50% nel 48% dei casi, del 90% nel 85% | raggi mediani 2509 / 8389 m, errore del centro 3078 m

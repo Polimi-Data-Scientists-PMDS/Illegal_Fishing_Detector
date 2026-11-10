@@ -1,0 +1,65 @@
+{
+ "modello": "training/checkpoints/300s",
+ "pesi": "best",
+ "rilevamento": {
+  "semi": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "epsilon": {
+   "0": 1e-09,
+   "1": 1e-09,
+   "2": 1e-09,
+   "3": 1e-09
+  },
+  "calcolo": {
+   "campioni": 8,
+   "traiettorie": 8,
+   "seme_tf": 0,
+   "secondi_per_seme": {
+    "0": 98.6,
+    "1": 131.5,
+    "2": 175.5,
+    "3": 390.0
+   }
+  },
+  "rilevatore": {
+   "quantile_estremo": 0.001,
+   "orizzonte_minuti": 30,
+   "sog_cancello": 2.0,
+   "quantile_orizzonte": 0.0005,
+   "buco_s": 900.0,
+   "sog_fermo": 1.0
+  },
+  "normali_movimento": 7110,
+  "falsi_movimento": 0.027707454289732772,
+  "falsi_movimento_n": 197,
+  "normali_lente": 890,
+  "falsi_lente": 0.0022471910112359553,
+  "falsi_lente_n": 2,
+  "con_anomalia": 4000,
+  "prese": {
+   "salto": 0.90275,
+   "velocita_incoerente": 0.954,
+   "giri_lenti": 0.66875,
+   "deviazione_90": 0.65
+  },
+  "allarmi_senza_anomalia": 0.0235
+ },
+ "errori": {
+  "sequenze": "training/checkpoints/300s/sequences_validation.npz",
+  "t0": 19,
+  "passi": 12,
+  "minuti_per_passo": 5.0,
+  "n": 59023,
+  "modello_6": 503.3858337402344,
+  "regola_6": 593.5053100585938,
+  "modello_12": 1381.7135009765625,
+  "regola_12": 2195.21728515625,
+  "modello_p90_12": 8039.017871093751,
+  "regola_p90_12": 13474.536328125001,
+  "meglio_12": 0.6615556647408637
+ }
+}
