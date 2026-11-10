@@ -9,7 +9,7 @@ Ramo `guglielmo`: tutto è nei commit del branch, non mandati su GitHub. Niente 
 - **La v9c 36 per tipo di nave** (§10.18–10.19): su merci e cisterne prende quasi tutto con pochi falsi allarmi. Sui pescherecci prende i salti (94%) ma solo il 16% delle virate, perché per loro girare è normale. Passeggeri e servizio hanno più falsi allarmi. Sulla pesca la previsione a 30 minuti è appena peggio di "va dritta".
 - **Il tipo di nave dentro il modello (v10, v10b, v10c):** sul totale la v10c rileva un po' di più, ma sulla pesca prende meno salti (90,4% contro 93,6%; 24 sequenze prese solo dalla v9c 36, 4 solo dalla v10c). Resta la v9c (§10.17, §10.20).
 - **Il codice del training diviso per argomento** in `training/solo_training_locale/` (§10.21): ogni versione è una variante da terminale (`--variante v3 ... v10c`) e ogni modello si rifà con un comando; il notebook Colab si genera dai file. La valutazione per tipo di nave è in `valutazione/`, le colonne AIS in `dataset_dnmk/locale/`, e `esperimenti/` resta come archivio.
-- **La v9c allenata da zero con lo script ufficiale** (§10.22): a 60 epoche ha l'ELBO migliore della v9c 36 e la stessa previsione, ma prende meno salti (87% contro 91%; pesca 88% contro 94%). Un ELBO migliore non vuol dire un rilevamento migliore: resta la v9c 36.
+- **La v9c allenata da zero con lo script ufficiale** (§10.22): a 60 epoche ha l'ELBO migliore della v9c 36 e la stessa previsione, ma prende meno salti (87% contro 91%; pesca 88% contro 94%). Continuata fino a 100 epoche, con il learning rate che scende, sul totale arriva quasi alla v9c 36 (salti 90,3% contro 90,8%, previsione un po' migliore). Sulla pesca resta sotto: giri lenti 48,7% contro 53,0%, salti 90,8% contro 93,7%. Un ELBO migliore non vuol dire un rilevamento migliore: resta la v9c 36.
 
 ## In breve: la notte dell'8–9 novembre (§10)
 
@@ -1156,21 +1156,54 @@ Su tutta la validazione la previsione è uguale a quella della v9c 36. Il log de
 
 Sulle velocità incoerenti la v9c da zero ne prende un po' di più (61 contro 39, p = 0,035).
 
-**Cosa dice:**
+**Cosa dice, a 60 epoche:**
 - **ELBO migliore non vuol dire rilevamento migliore.** All'epoca 60 la v9c da zero ha l'ELBO migliore della v9c 36 (−18,185 contro −18,073), ma prende meno salti (87,0% contro 90,8%; sulla pesca 87,6% contro 93,7%, con 52 sequenze prese solo dalla v9c 36 e 13 solo dalla da zero), meno giri lenti e meno virate. Era già successo con la v9c 48 (§10.11).
 - **I salti salgono con le epoche:** 77,6% all'epoca 24, 78,3% alla 36, 87,0% alla 60 (sulla pesca 64,7%, 75,2%, 87,6%). Giri, virate e falsi allarmi cambiano poco. Contando anche le 28 epoche della v5 da cui parte, la v9c 36 ha 64 epoche di training: con un numero di epoche simile (60) la da zero resta sotto di 4 punti sui salti.
-- Una differenza che si legge dai log: la v9c 36 viene da 28 epoche della v5 con learning rate 10⁻⁴ e poi da 36 epoche di v9c con 5·10⁻⁵, dimezzato a 2,5·10⁻⁵ dall'epoca 26 (64 epoche in tutto). La v9c da zero ha fatto 60 epoche tutte con 10⁻⁴. Non so se il rilevamento dipende da questo; la continuazione serve anche a vederlo, perché lì il learning rate scende quando l'ELBO smette di migliorare.
-- **Scelta: resta la v9c 36.** La ricetta da zero con lo script ufficiale funziona: a 60 epoche ha ELBO migliore e la stessa previsione. Per il rilevamento però serve allenarla di più, e non è ancora detto che arrivi alla v9c 36.
+- Una differenza che si legge dai log: la v9c 36 viene da 28 epoche della v5 con learning rate 10⁻⁴ e poi da 36 epoche di v9c con 5·10⁻⁵, dimezzato a 2,5·10⁻⁵ dall'epoca 26 (64 epoche in tutto). La v9c da zero ha fatto 60 epoche tutte con 10⁻⁴. La continuazione serve a vedere che cosa succede quando il learning rate scende.
 
-**Continuazione** (`300s_v9c_zero_lungo`): la stessa, ripresa dall'epoca 61 fino a 100 al massimo, con il learning rate che si dimezza dopo 3 epoche senza miglioramento e lo stop dopo 6. È partita da una copia della cartella `300s_v9c_zero` (il log delle prime 60 epoche è `training_output_epoche_1_60.log`). In corso: all'epoca 63 l'ELBO di validazione è −18,189, ancora in leggero miglioramento.
+**Continuazione fino a 100 epoche** (`300s_v9c_zero_lungo`): la stessa ricetta, ripresa dall'epoca 61 su una copia della cartella `300s_v9c_zero` (il log delle prime 60 epoche è `training_output_epoche_1_60.log`), con `--cartella 300s_v9c_zero_lungo --epoche 100`. Il codice congelato era quello del commit, a parte una riga di commento in `dati.py`. In tutto 226 minuti. Il learning rate si è dimezzato tre volte; il training non si è mai fermato da solo e l'epoca migliore è l'ultima, la 100.
+
+| epoca | learning rate | ELBO | errore a 1 ora (log) |
+|---|---|---|---|
+| 60 | 10⁻⁴ | −18,185 | 1.438 m |
+| 66 | 10⁻⁴ | −18,230 | 1.428 m |
+| 71 | 5·10⁻⁵ (dall'epoca 70) | −18,273 | 1.429 m |
+| 76 | 2,5·10⁻⁵ (dalla 75) | −18,295 | 1.421 m |
+| 88 | 1,25·10⁻⁵ (dalla 87) | −18,327 | 1.423 m |
+| 100 | 1,25·10⁻⁵ | **−18,335** | 1.403 m |
+
+Rilevamento e previsione, con le stesse misure di sopra (l'errore a 1 ora è su tutta la validazione):
+
+| modello | ELBO | salto | velocità | giri lenti | virata 90° | falsi | pesca: salto | pesca: giri | pesca: virata | pesca: falsi | 1 ora | pesca: 1 ora |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| v9c 36 | −18,073 | **90,8%** | 94,3% | **68,0%** | **66,3%** | 2,9% | **93,7%** | **53,0%** | 16,3% | 3,5% | 1.392 m | 1.807 m |
+| da zero, 60 | −18,185 | 87,0% | 94,8% | 66,3% | 64,5% | 2,8% | 87,6% | 50,0% | 16,6% | 4,1% | 1.399 m | 1.838 m |
+| da zero, 76 | −18,295 | 88,1% | 94,9% | 66,0% | 62,7% | 2,8% | 88,6% | 48,1% | 16,5% | 3,8% | 1.383 m | 1.794 m |
+| da zero, 100 | **−18,335** | 90,3% | **95,4%** | 66,9% | 65,0% | 2,8% | 90,8% | 48,7% | **18,2%** | 3,9% | **1.382 m** | **1.788 m** |
+
+**Confronto appaiato v9c 36 contro la v9c da zero all'epoca 100:**
+
+| | salto | velocità | giri lenti | virata 90° | falsi allarmi |
+|---|---|---|---|---|---|
+| tutte | solo v9c 36: 203, solo da zero: 181 (p = 0,28) | 32 contro 77 (p < 0,001) | 184 contro 141 (p = 0,020) | 255 contro 201 (p = 0,013) | 75 contro 69 (p = 0,68) |
+| pesca | 39 contro 20 (p = 0,018) | 5 contro 5 | **41 contro 14 (p < 0,001)** | 19 contro 31 (p = 0,12) | 6 contro 11 (p = 0,33) |
+| passeggeri | 47 contro 46 (p = 1) | 9 contro 17 (p = 0,17) | 15 contro 23 (p = 0,26) | 41 contro 38 (p = 0,82) | 16 contro 11 (p = 0,44) |
+
+**Cosa dice, a 100 epoche:**
+- **Sul totale ci arriva quasi:** salti uguali (90,3% contro 90,8%, differenza non significativa), più velocità incoerenti (95,4% contro 94,3%), previsione un po' migliore (1.382 contro 1.392 m a 1 ora; pesca 1.788 contro 1.807, passeggeri 3.187 contro 3.239). Prende però un punto in meno di giri lenti e di virate.
+- **Sulla pesca resta sotto:** giri lenti 48,7% contro 53,0% (41 sequenze prese solo dalla v9c 36, 14 solo dalla da zero) e salti 90,8% contro 93,7% (p = 0,018; con tanti confronti un p così da solo è debole). Le virate dei pescherecci sono un po' di più (18,2% contro 16,3%), ma non in modo significativo.
+- **L'ELBO continua a non dire chi rileva meglio:** la 100 ha l'ELBO migliore di tutti i modelli (−18,335) e sulla pesca rileva meno della v9c 36 (−18,073). Dalla 60 alla 76 l'ELBO migliora di 0,11, i salti salgono di un punto e le virate scendono di due.
+- I salti presi sono saliti dall'87,0% (epoca 60) all'88,1% (76) e al 90,3% (100) mentre il learning rate scendeva. Da questi dati non si separa l'effetto del learning rate da quello delle epoche in più.
+
+**Scelta: resta la v9c 36** (`300s_v9c_36`), perché sulla pesca, il nostro caso d'uso, prende più giri lenti e più salti. La v9c da zero a 100 epoche (`300s_v9c_zero_lungo`) è un'alternativa quasi alla pari sul totale. Si rifà con lo script ufficiale e un comando solo, ripreso dalla 61 con `--epoche 100`, ma richiede circa 10 ore su questo Mac (382 + 226 minuti). La ricetta della v9c 36 (v5 per 28 epoche, poi `--variante v9c --da <cartella della v5> --pesi-da 28 --lr 5e-5` fino a 36 epoche, documentazione §6.3) con il codice di oggi è stata provata solo per 2 epoche (§10.21), non per intero.
 
 ## 11. Cosa resta da decidere
 
 - ~~Download dei 66 file AIS giornalieri~~: **fatto il 9 novembre** con l'ok dell'utente (§10.14–10.15). Tipo e destinazione separano poco i bivi (§10.16); tipo e lunghezza della nave sono entrati nelle v10 (§10.20), che sulla pesca non battono la v9c.
 - **"Fermi fuori"** (§10.4): già nel codice del repository con i test; si spegne con `SOG_FERMO_CONTRARIO = None`. Da confermare.
-- **Quale modello adottare.** La mia proposta è la v9c a 36 epoche (`300s_v9c_36`, §10.10 e §10.11): previsione molto migliore, ELBO migliore, più salti, giri lenti e virate trovati, con falsi allarmi simili alla v5. La v6 si può lasciare da parte. La continuazione a 48 epoche (`300s_v9c_48`) ha l'ELBO un po' migliore ma non trova di più (un po' meno salti): resta la 36. Le v10, con il tipo di nave nel modello, sulla pesca prendono meno salti (§10.20): resta la v9c. La v9c allenata da zero con lo script ufficiale (`300s_v9c_zero`) a 60 epoche ha l'ELBO migliore ma prende meno salti (87% contro 91%): resta la 36 (§10.22).
+- **Quale modello adottare.** La mia proposta è la v9c a 36 epoche (`300s_v9c_36`, §10.10 e §10.11): previsione molto migliore, ELBO migliore, più salti, giri lenti e virate trovati, con falsi allarmi simili alla v5. La v6 si può lasciare da parte. La continuazione a 48 epoche (`300s_v9c_48`) ha l'ELBO un po' migliore ma non trova di più (un po' meno salti): resta la 36. Le v10, con il tipo di nave nel modello, sulla pesca prendono meno salti (§10.20): resta la v9c. La v9c allenata da zero con lo script ufficiale ha l'ELBO migliore, ma rileva meno sulla pesca anche dopo 100 epoche (`300s_v9c_zero_lungo`: giri lenti 48,7% contro 53,0%, salti 90,8% contro 93,7%): resta la 36 (§10.22). Da decidere: rifare per intero con lo script ufficiale la ricetta della v9c 36 (v5 28 epoche + v9c 36 epoche, circa 7 ore) per confermare che si riproduce.
 - ~~Portare la v9c nel codice del repository~~: **fatto il 9 novembre mattina** (§10.12), con 16 traiettorie e i test nuovi in `test/test_v9c_orizzonte.py` (commit `5ab65b3`). Dal 9 novembre sera la v9c si allena anche con lo script ufficiale (`--variante v9c`, §10.21) e con il notebook Colab, che ha le stesse funzioni (provato con tf_keras per 2 epoche e la ripresa); il training da zero è nel §10.22.
 - **Il punteggio a orizzonte** (§8, §10.11) aiuta su giri lenti e virate; con il cancello sulla velocità (almeno 2 nodi alla partenza, quantile 5·10⁻⁴) aggiunge solo 0,5–0,8 punti di falsi allarmi. **Entrato nel repo con 16 traiettorie** (§10.12; si spegne con `ORIZZONTE_MINUTI = None`). Resta aperta la soglia dalle origini con almeno 16 punti di storia (fine del §10.12).
 - **Buchi nel segnale contati a parte** (§10.11): i punti estremi dopo un buco di più di 15 minuti diventano "buco nel segnale" e non anomalia di movimento. Toglie circa 1,3 punti di falsi allarmi. È entrato nel repo con la proposta (§10.12) ed è acceso; si spegne con `BUCO_SEGNALE_S = None`. Da confermare.
-- **Commit del 9 novembre** sul branch `guglielmo` (non mandati su GitHub): `09d7478` v2–v5, `5ab65b3` v9c con orizzonte e buchi, `b8a557b` modelli v2–v9c, poi gli esperimenti per tipo di nave e le v10 (fino a `95856d0`) e il codice diviso (`44d0752`); il 9–10 novembre la valutazione per tipo con i moduli ufficiali (`f6239c9`), la v9c da zero (`b9dcc94`) e la sua valutazione (`ad1d617`). Dei modelli in `training/checkpoints` sono in git i file piccoli (configurazione, statistiche, tabella corrente, pesi migliori, andamento del training); le sequenze e i pesi di ogni epoca restano fuori per il `.gitignore`.
+- **Commit del 9 novembre** sul branch `guglielmo` (non mandati su GitHub): `09d7478` v2–v5, `5ab65b3` v9c con orizzonte e buchi, `b8a557b` modelli v2–v9c, poi gli esperimenti per tipo di nave e le v10 (fino a `95856d0`) e il codice diviso (`44d0752`); il 9–10 novembre la valutazione per tipo con i moduli ufficiali (`f6239c9`), la v9c da zero (`b9dcc94`), la sua valutazione (`ad1d617`, `a240c7b`) e la continuazione fino a 100 epoche (`373ffcf`). Dei modelli in `training/checkpoints` sono in git i file piccoli (configurazione, statistiche, tabella corrente, pesi migliori, andamento del training); le sequenze e i pesi di ogni epoca restano fuori per il `.gitignore`.
 - **Regole sulla pesca illegale (fase 3):** da discutere con Pietro.
