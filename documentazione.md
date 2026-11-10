@@ -667,10 +667,11 @@ oggi):
 | `300s_v9c` | dalla v5 epoca 28, lr 5e-5, 12 epoche | `--variante v9c --da 300s_v5 --pesi-da 28 --sequenze 300s_v3 --lr 5e-5 --epoche 12 --pazienza 3 --lr-pazienza 2 --cartella 300s_v9c` |
 | `300s_v9c_lungo`, `_36`, `_48` | la `300s_v9c` continuata fino a 24, 36 e 48 epoche (copia della cartella, poi ripresa) | il comando della `300s_v9c` con `--epoche 24` (36, 48) su una copia della cartella: riprende da `last_epoch.json` |
 | `300s_v10`, `v10b`, `v10c` | dalla v9c 36, lr 5e-5, 12 epoche | `--variante v10c --da 300s_v9c_36 --sequenze 300s_v3 --lr 5e-5 --epoche 12 --pazienza 3 --lr-pazienza 2 --cartella 300s_v10c` |
-| `300s_v9c_zero` | v9c **da zero**, lr 1e-4, fino a 60 epoche | `--variante v9c --sequenze 300s_v3 --epoche 60 --cartella 300s_v9c_zero` |
+| `300s_v9c_zero` | v9c **da zero**, lr 1e-4, 60 epoche (migliore la 60; continuata in `300s_v9c_zero_lungo`) | `--variante v9c --sequenze 300s_v3 --epoche 60 --cartella 300s_v9c_zero` |
 
-Il modello consigliato oggi è la **v9c** (`300s_v9c_36`; il confronto con la
-v9c allenata da zero è nel resoconto). Le v10 usano il tipo di nave: sul totale
+Il modello consigliato oggi è la **v9c** (`300s_v9c_36`). La v9c allenata da
+zero (`300s_v9c_zero`) a 60 epoche ha l'ELBO migliore ma prende meno salti
+(resoconto §10.22). Le v10 usano il tipo di nave: sul totale
 la v10c rileva un po' di più, ma sulla pesca, che è il nostro caso d'uso, perde
 salti (resoconto §10.20 e seguenti).
 
