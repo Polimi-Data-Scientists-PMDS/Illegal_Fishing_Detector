@@ -1,5 +1,5 @@
 {
-  "model_tag": "v9c",
+  "model_tag": "marcs_vrnn",
   "cadence_sec": 300,
   "feature_order": [
     "Latitude",
@@ -109,12 +109,7 @@
       2.0
     ],
     "fiducia": true,
-    "fiducia_previsione": 1.0,
-    "gruppi": null,
-    "gruppi_con_tabella": null,
-    "gruppi_senza_tabella": null,
-    "verso_unica_K": null,
-    "ordine": "casella di tutte le navi (0,02 -> 0,1)"
+    "fiducia_previsione": 1.0
   },
   "perdita_passi": {
     "lambda": 1.0,
@@ -126,8 +121,5 @@
     "scala_m": 1000.0,
     "latente": "media",
     "tempo_vero": true
-  },
-  "variante": "v9c",
-  "fine_tuning_da": null,
-  "pesi_di_partenza": null
+  }
 }

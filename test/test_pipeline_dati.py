@@ -8,7 +8,7 @@ Cosa controllano: il filtro dei salti impossibili di clean_ais.py e' lo stesso d
 training e del notebook Colab del dataset; toglie il punto che salta e non tocca il
 resto (traghetti veloci, confini fra navi); la pipeline intera su un giorno AIS finto
 (pulizia -> merge -> resample) con --salti togli e --salti no; le opzioni da terminale,
-anche nelle forme vecchie. Non scarica niente e non usa TensorFlow.
+anche in forma posizionale. Non scarica niente e non usa TensorFlow.
 """
 
 import ast
@@ -270,7 +270,7 @@ class TestPipelineCompleta(unittest.TestCase):
 
 # --------------------------------------------------------------------------- opzioni da terminale
 class TestOpzioni(unittest.TestCase):
-    def test_clean_forme_vecchie_e_nuove(self):
+    def test_clean_opzioni(self):
         p = clean_ais.parser_opzioni()
         a = p.parse_args(["30"])
         self.assertEqual((a.cadenza, a.cartella, a.salti, a.v_max), (30, clean_ais.COMPLETO_DIR, "togli", 50.0))

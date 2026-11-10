@@ -246,7 +246,7 @@ def parser_opzioni():
     ap = argparse.ArgumentParser(
         description="STEP 2.5 MARCS: unisce i giorni puliti in blocchi ordinati per (MMSI, Timestamp).")
     ap.add_argument("cadenza", nargs="?", type=int, default=None,
-                    help="come --intervallo (forma vecchia: merge_ais.py 60)")
+                    help="come --intervallo (forma posizionale: merge_ais.py 60)")
     ap.add_argument("--intervallo", type=int, default=None,
                     help=f"cadenza dei file da unire, in secondi (default {INTERVAL})")
     ap.add_argument("--pulito", default=PULITO_DIR,

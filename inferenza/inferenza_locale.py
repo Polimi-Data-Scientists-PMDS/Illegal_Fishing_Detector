@@ -1,40 +1,47 @@
-"""MARCS — inferenza e rilevamento anomalie (versione locale della sezione
-"Anomaly detection" di MARCS_colab.ipynb).
+"""MARCS — inferenza e rilevamento anomalie con il modello allenato.
 
-Le funzioni qui sotto sono copiate UGUALI nel notebook (un test lo controlla):
-nel notebook i nomi importati da train_in_locale sono gia' definiti nelle celle sopra.
+Le funzioni di questo file sono anche nella sezione "Anomaly detection" del notebook
+training/colab/MARCS_colab.ipynb, copiate uguali da training/colab/genera_notebook.py (un test lo
+controlla); nel notebook i nomi importati dal training sono definiti nelle celle sopra.
 
 Cosa c'e':
-- caricamento del modello da una cartella di checkpoint (v1 ... v10c, da config.json);
-- modelli con le colonne della nave (v10): tipo e lunghezza della nave si attaccano a ogni punto
-  delle finestre (attacca_nave); senza informazioni la nave e' "sconosciuta";
+- caricamento del modello da una cartella di checkpoint (config.json, tabella corrente, pesi);
 - dalla traccia di una nave alle finestre: una finestra scorrevole per ogni punto (il
-  punto giudicato con tutta la storia che il modello conosce) o, per confronto, finestre
-  consecutive con lo stesso taglio del training;
+  punto giudicato con tutta la storia che il modello conosce) o finestre consecutive con lo
+  stesso taglio del training;
 - punteggio per passo con la storia (ELBO del passo, come GeoTrackNet) e previsione
   di n passi che prima legge tutta la storia e poi genera;
+- punteggio "a orizzonte": dove doveva essere la nave secondo il modello 30 minuti prima;
 - soglie per cella dai dati di validazione e rilevamento a contrario;
-- le funzioni di Pietro con lo stesso nome, corrette.
+- previsione del punto futuro, anomalia del punto futuro e accuratezza della previsione
+  (predict_nth_future_point, detect_anomaly_future_prediction, evaluate_prediction_accuracy).
+
+Da terminale: inferenza/rileva_anomalie.py (CSV di tracce -> CSV punto per punto).
 """
 
+import hashlib
 import json
 import math
 import operator as op
 import os
 import sys
+import time
 import warnings
 from functools import lru_cache, reduce
 
 import numpy as np
 import pandas as pd
+import tensorflow as tf
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from train_in_locale import (  # noqa: E402
-    CATEGORIE, EARTH_RADIUS_M, FEATURE_ORDER, FEATURES_FROM_PREVIOUS, MAX_DELTA_T_SECONDS, MOORED_RADIUS_M,
-    MOORED_SOG_MAX, V_MAX_IMPLICITA_NODI, build_features_for_chunk, build_model_from_config, colonne_nave,
-    colonne_nave_config, con_colonne_nave, is_moored, leggi_colonne_nave, leggi_tabella_corrente,
-    load_model_config, maschera_punti_impossibili, normalize_sequences, tf, tfd, window_to_raw_sequence,
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                "training", "solo_training_locale"))
+from dati import (  # noqa: E402
+    EARTH_RADIUS_M, FEATURES_FROM_PREVIOUS, MAX_DELTA_T_SECONDS, MOORED_RADIUS_M, MOORED_SOG_MAX,
+    V_MAX_IMPLICITA_NODI, build_features_for_chunk, is_moored, maschera_punti_impossibili, normalize_sequences,
+    window_to_raw_sequence,
 )
+from modello import build_model_from_config, load_model_config, tfd  # noqa: E402
+from tabella_corrente import leggi_tabella_corrente  # noqa: E402
 
 # === [notebook: anomaly detection — parametri] ===
 FINESTRE_SCORREVOLI = True   # una finestra per ogni punto, che finisce su di lui: ogni punto ha 31 punti di
@@ -48,53 +55,51 @@ STORIA_MIN_SOGLIE = 16       # con le finestre scorrevoli le soglie vengono dai 
 QUANTILE_SOSPETTO = 0.1      # punto sospetto se il punteggio sta sotto il 10% dei punteggi normali della sua cella
 CELLA_GRADI = 0.1            # celle della mappa delle soglie (come GeoTrackNet)
 MIN_PUNTI_CELLA = 50         # celle con meno punti di validazione usano la soglia globale
-CONTRARIO_EPSILON = 1e-9     # soglia NFA come GeoTrackNet. Il codice di Pietro usava 0.0091: con il modello v2
-                             # dava falsi allarmi sul 7,5% delle sequenze normali, con 1e-9 sullo 0,7%
-                             # (valutazione/test_anomalie.py, epsilon scelto con falsi allarmi <= 1%)
+CONTRARIO_EPSILON = 1e-9     # soglia NFA come GeoTrackNet: con un punto sospetto su 10 per caso servono circa
+                             # 12 sospetti vicini perche' un tratto sia anomalo
 QUANTILE_ESTREMO = 1e-3      # punto anomalo anche da solo se il punteggio sta sotto lo 0,1% di tutti i punteggi
-                             # normali (es. un salto di posizione: un solo punto strano, l'a contrario non lo vede).
-                             # Scelto con test_anomalie.py: salti di 3 km trovati nel 74% dei casi (1e-4: 3%)
+                             # normali (es. un salto di posizione: un solo punto strano, l'a contrario non lo vede)
 SOG_FERMO_CONTRARIO = 1.0    # nodi: un punto con la nave quasi ferma (lui e il punto prima sotto questa SOG) non
                              # conta per l'a contrario; il controllo del punto estremo resta. Una nave ferma ha
-                             # posizioni che ballano di qualche decina di metri e punteggi bassi: senza questo
-                             # dava allarmi sul 7% delle sequenze lente normali, con questo sul 2,7% (v5), senza
-                             # perdere anomalie inserite (prova falsi_lente nel RESOCONTO). None: spento
+                             # posizioni che ballano di qualche decina di metri e punteggi bassi anche quando va
+                             # tutto bene. None: spento
 ORIZZONTE_MINUTI = 30        # punteggio "a orizzonte": dove doveva essere la nave secondo il modello 30 minuti
                              # fa? Trova giri lenti e virate che passo per passo sembrano normali. None: spento
-ORIZZONTE_TRAIETTORIE = 16   # traiettorie estratte dal modello per ogni punto di partenza. Con 8 lo stesso punto
-                             # poteva dare allarme o no a seconda dell'estrazione (correlazione dei ranghi fra due
-                             # ripetizioni 0,78 sui giri lenti, con 16 0,85); stesso livello, il doppio del tempo
+ORIZZONTE_TRAIETTORIE = 16   # traiettorie estratte dal modello per ogni punto di partenza: piu' traiettorie, meno
+                             # il risultato dipende dall'estrazione a caso (il tempo cresce in proporzione)
 SOG_CANCELLO_ORIZZONTE = 2.0 # nodi: il punteggio a orizzonte conta solo se 30 minuti fa la nave andava almeno a
-                             # questa velocita' (quasi tutti i suoi falsi allarmi erano navi lente o ferme)
+                             # questa velocita' (con le navi lente o ferme il punteggio a orizzonte da' falsi allarmi)
 QUANTILE_ORIZZONTE = 5e-4    # punto "fuori rotta" se il punteggio a orizzonte sta sotto lo 0,05% dei punteggi
-                             # normali che passano il cancello (fissato sui semi 0-1, confermato sui semi 2-3)
+                             # normali che passano il cancello
 BUCO_SEGNALE_S = 900         # secondi: un punto estremo che arriva dopo un buco di piu' di 15 minuti diventa
                              # "buco nel segnale" e non anomalia di movimento (la nave ha fatto strada senza
                              # ping, il punteggio e' basso anche se e' tutto normale). None: contati come anomalie
 
 
 # === [notebook: caricamento del modello] ===
-def carica_modello(checkpoint_dir, weights="best"):
-    """(model, conf, stats) da una cartella di checkpoint.
-    weights: "best" (weights_best, o l'ultima epoca se non c'e'), un numero di epoca
+def percorso_pesi(checkpoint_dir, weights="best"):
+    """File dei pesi: weights "best" (weights_best, o l'ultima epoca se non c'e'), un numero di epoca
     o il percorso di un file .weights.h5."""
-    conf = load_model_config(checkpoint_dir)
-    with open(os.path.join(checkpoint_dir, "normalization_stats.json")) as f:
-        stats = json.load(f)
     wdir = os.path.join(checkpoint_dir, "weights")
     if isinstance(weights, str) and weights.endswith(".h5"):
-        wp = weights
-    elif weights == "best":
+        return weights
+    if weights == "best":
         wp = os.path.join(wdir, "weights_best.weights.h5")
         if not os.path.exists(wp):
             with open(os.path.join(checkpoint_dir, "last_epoch.json")) as f:
                 last = json.load(f)["last_epoch"]
             wp = os.path.join(wdir, f"weights_epoch{last:03d}.weights.h5")
-    else:
-        wp = os.path.join(wdir, f"weights_epoch{int(weights):03d}.weights.h5")
-    tab = None
-    if conf.get("base_corrente"):                      # v9/v9c: la tabella salvata col modello
-        tab = leggi_tabella_corrente(os.path.join(checkpoint_dir, conf["base_corrente"]["file"]))
+        return wp
+    return os.path.join(wdir, f"weights_epoch{int(weights):03d}.weights.h5")
+
+
+def carica_modello(checkpoint_dir, weights="best"):
+    """(model, conf, stats) da una cartella di checkpoint. weights: vedi percorso_pesi."""
+    conf = load_model_config(checkpoint_dir)
+    with open(os.path.join(checkpoint_dir, "normalization_stats.json")) as f:
+        stats = json.load(f)
+    wp = percorso_pesi(checkpoint_dir, weights)
+    tab = leggi_tabella_corrente(os.path.join(checkpoint_dir, conf["base_corrente"]["file"]))
     model = build_model_from_config(conf, tabella_corrente=tab)
     carica_pesi(model, wp)
     print(f"Modello {conf.get('model_tag', '?')} caricato da {wp}")
@@ -135,12 +140,9 @@ def carica_pesi(model, weights_path):
 
 
 def config_minima(feature_order):
-    """Configurazione di ripiego quando non si passa conf (funzioni di Pietro)."""
-    fo = list(feature_order)
-    v2 = "dN" in fo
-    return {"feature_order": fo, "seq_len": 32, "max_delta_t_seconds": MAX_DELTA_T_SECONDS,
-            "moored_radius_m": MOORED_RADIUS_M if v2 else None,
-            "moored_sog_max": MOORED_SOG_MAX if v2 else None}
+    """Configurazione di ripiego per le funzioni di previsione chiamate senza conf."""
+    return {"feature_order": list(feature_order), "seq_len": 32, "max_delta_t_seconds": MAX_DELTA_T_SECONDS,
+            "moored_radius_m": MOORED_RADIUS_M, "moored_sog_max": MOORED_SOG_MAX}
 
 
 def denormalizza(x, stats, feature_order):
@@ -152,33 +154,16 @@ def denormalizza(x, stats, feature_order):
 
 
 # === [notebook: finestre dalla traccia di una nave] ===
-def attacca_nave(x, conf, nave=None):
-    """Modelli con le colonne della nave (v10): attacca a ogni punto delle finestre x (N, T, D) le
-    colonne della nave (colonne_nave: tipo e lunghezza, uguali lungo la traccia). nave: (C,) per tutte
-    le finestre, (N, C) una per finestra, o None = nave sconosciuta (categoria "sconosciuto",
-    lunghezza non nota; nel training sono le navi senza tipo nei file AIS). Esempio per un
-    peschereccio di 24 m: nave = colonne_nave_da_ais("Fishing", 24.0). Per i modelli senza le
-    colonne x resta com'e'."""
-    if not colonne_nave_config(conf):
-        return x
-    if nave is None:
-        nave = colonne_nave([CATEGORIE.index("sconosciuto")], [np.nan])[0]
-    nave = np.asarray(nave, dtype=np.float32)
-    if nave.ndim == 1:
-        nave = np.broadcast_to(nave, (len(x), len(nave)))
-    return con_colonne_nave(x, nave)
-
-
-def finestre_da_traccia(df_nave, conf, stats, nave=None):
+def finestre_da_traccia(df_nave, conf, stats):
     """Taglia la traccia di UNA nave (colonne MMSI, Timestamp, Latitude, Longitude, SOG,
     COG) come nel training: prima si spezza dove c'e' un buco piu' lungo di
     max_delta_t_seconds, poi ogni pezzo in finestre consecutive di seq_len punti
     (l'ultima, piu' corta, viene riempita e mascherata).
     Prima di tutto escono i punti impossibili (salti AIS andata e ritorno oltre
-    V_MAX_IMPLICITA_NODI, come nel training v3): il modello non li vede, tornano in "tolti".
-    Ritorna un dict con x (normalizzate; con le colonne della nave per i modelli v10, vedi
-    attacca_nave), mask, raw (non normalizzate), esiti ("ok" o "ormeggiata"), righe (inizio, fine)
-    di ogni finestra, df (traccia ordinata, senza i punti impossibili) e tolti (i punti impossibili)."""
+    V_MAX_IMPLICITA_NODI, come nel training): il modello non li vede, tornano in "tolti".
+    Ritorna un dict con x (normalizzate), mask, raw (non normalizzate), esiti ("ok" o "ormeggiata"),
+    righe (inizio, fine) di ogni finestra, df (traccia ordinata, senza i punti impossibili) e tolti
+    (i punti impossibili)."""
     fo = list(conf["feature_order"])
     T = conf["seq_len"]
     max_dt = conf.get("max_delta_t_seconds")
@@ -205,11 +190,11 @@ def finestre_da_traccia(df_nave, conf, stats, nave=None):
             xs.append(x); ms.append(m); esiti.append(esito); righe.append((i0, i1))
     raw = np.stack(xs) if xs else np.zeros((0, T, len(fo)), dtype=np.float32)
     mask = np.stack(ms) if ms else np.zeros((0, T), dtype=np.float32)
-    return {"x": attacca_nave(normalize_sequences(raw, stats, fo), conf, nave), "mask": mask, "raw": raw,
+    return {"x": normalize_sequences(raw, stats, fo), "mask": mask, "raw": raw,
             "esiti": esiti, "righe": righe, "df": df, "tolti": tolti}
 
 
-def finestre_scorrevoli(df_nave, conf, stats, nave=None):
+def finestre_scorrevoli(df_nave, conf, stats):
     """Finestra scorrevole: per OGNI punto della traccia di UNA nave la finestra che finisce
     su di lui (lui e i seq_len-1 punti prima). Il punto sta nell'ultima posizione, con tutta
     la storia che il modello conosce: 31 punti a seq_len 32, come l'ultimo passo delle
@@ -223,8 +208,7 @@ def finestre_scorrevoli(df_nave, conf, stats, nave=None):
     a window_to_raw_sequence sugli stessi punti (un test lo controlla), ma le feature si
     calcolano una volta per pezzo. L'esito "ormeggiata" e' quello della finestra che finisce
     sul punto (come nel training, che scarta le finestre ormeggiate).
-    Ritorna un dict con x (normalizzate; con le colonne della nave per i modelli v10, vedi
-    attacca_nave), mask, raw (non normalizzate), punto (riga di df
+    Ritorna un dict con x (normalizzate), mask, raw (non normalizzate), punto (riga di df
     giudicata da ogni finestra), storia (punti prima di lui nella finestra), esiti ("ok" o
     "ormeggiata"), df (traccia ordinata, senza i punti impossibili) e tolti."""
     fo = list(conf["feature_order"])
@@ -265,7 +249,7 @@ def finestre_scorrevoli(df_nave, conf, stats, nave=None):
             xs.append(x); ms.append(m); punti.append(a + i); storie.append(L - 1); esiti.append(esito)
     raw = np.stack(xs) if xs else np.zeros((0, T, len(fo)), dtype=np.float32)
     mask = np.stack(ms) if ms else np.zeros((0, T), dtype=np.float32)
-    return {"x": attacca_nave(normalize_sequences(raw, stats, fo), conf, nave), "mask": mask, "raw": raw,
+    return {"x": normalize_sequences(raw, stats, fo), "mask": mask, "raw": raw,
             "punto": np.asarray(punti, dtype=int), "storia": np.asarray(storie, dtype=int),
             "esiti": esiti, "df": df, "tolti": tolti}
 
@@ -280,13 +264,12 @@ def crea_funzioni_inferenza(model, campioni=16):
         pred_prior, pred_post = media prevista di x_t
     - proietta(x, n_storia, n_futuro, con_storia, tutte): legge n_storia punti reali con la
       memoria del modello (se con_storia), poi genera n_futuro passi dal prior
-      rimettendo in ingresso la propria previsione. Ritorna (B, n_futuro, D) (solo le feature, senza
-      le colonne della nave), la media delle
-      `campioni` traiettorie; con tutte=True le traiettorie una per una, (campioni, B, n_futuro, D),
-      da cui previsione_centrale sceglie la previsione."""
+      rimettendo in ingresso la propria previsione (la fiducia nella tabella corrente e' quella di
+      previsione). Ritorna (B, n_futuro, D), la media delle `campioni` traiettorie; con tutte=True le
+      traiettorie una per una, (campioni, B, n_futuro, D), da cui previsione_centrale sceglie la
+      previsione."""
     cell = model.cell
     K = int(campioni)
-    D = cell.data_size                  # feature del modello; dopo vengono le colonne della nave (v10)
 
     @tf.function(reduce_retracing=True)
     def punteggi(x, mask):
@@ -308,10 +291,10 @@ def crea_funzioni_inferenza(model, campioni=16):
             post = cell.approx_posterior(rnn_out, xte, prior_mu=prior.loc)
             z_q, z_p = post.sample(), prior.sample()
             lq, lp = cell.latent_feat_extractor(z_q), cell.latent_feat_extractor(z_p)
-            gen_q = cell.generativa(lq, rnn_out, x_prev, x_t)    # con la base v4/v5 se c'e'
+            gen_q = cell.generativa(lq, rnn_out, x_prev, x_t)    # base col tempo vero del punto
             gen_p = cell.generativa(lp, rnn_out, x_prev, x_t)
-            lpx_q = tf.reduce_sum(gen_q.log_prob(x_t[:, :D]), -1)
-            lpx_p = tf.reduce_sum(gen_p.log_prob(x_t[:, :D]), -1)
+            lpx_q = tf.reduce_sum(gen_q.log_prob(x_t), -1)
+            lpx_p = tf.reduce_sum(gen_p.log_prob(x_t), -1)
             kl = tf.reduce_sum(tfd.kl_divergence(post, prior), -1)
             lat_enc = m * lq + (1.0 - m) * lp
             rs = lambda v: tf.reshape(v, [K, -1] + v.shape[1:].as_list())
@@ -343,8 +326,8 @@ def crea_funzioni_inferenza(model, campioni=16):
             xpe = cell.data_feat_extractor(x_prev)
             rnn_out, (h, c) = cell.rnn_cell(tf.concat([xpe, lat_enc], -1), states=[h, c])
             lp = cell.latent_feat_extractor(cell.prior(rnn_out).sample())
-            g = cell.generativa(lp, rnn_out, x_prev, fiducia=cell.fiducia_previsione).mean()   # v9c: fiducia fissa
-            x_prev = cell.con_nave(g, x_prev)                     # v10: la nave resta quella
+            g = cell.generativa(lp, rnn_out, x_prev, fiducia=cell.fiducia_previsione).mean()
+            x_prev = g
             lat_enc = lp
             out.append(g)
         o = tf.stack(out, 1)
@@ -374,22 +357,20 @@ def punteggi_a_lotti(model, x, mask, campioni=16, lotto=256):
 
 def posizioni_previste(ultimo_raw, futuro_raw, feature_order):
     """ultimo_raw (B, D): ultimo punto osservato; futuro_raw (B, n, D): passi previsti,
-    entrambi non normalizzati. Ritorna lat, lon (B, n). Con dN/dE (v2) si sommano gli
-    spostamenti previsti partendo dall'ultimo punto; senza (v1) si usano Lat/Lon previste."""
+    entrambi non normalizzati. Ritorna lat, lon (B, n): si sommano gli spostamenti previsti
+    (dN, dE) partendo dall'ultimo punto."""
     fo = list(feature_order)
-    if "dN" in fo and "dE" in fo:
-        n = futuro_raw.shape[1]
-        lat = np.empty(futuro_raw.shape[:2]); lon = np.empty(futuro_raw.shape[:2])
-        la = np.asarray(ultimo_raw[:, fo.index("Latitude")], dtype=np.float64)
-        lo = np.asarray(ultimo_raw[:, fo.index("Longitude")], dtype=np.float64)
-        for k in range(n):
-            la_new = la + np.degrees(futuro_raw[:, k, fo.index("dN")] / EARTH_RADIUS_M)
-            lo = lo + np.degrees(futuro_raw[:, k, fo.index("dE")]
-                                 / (EARTH_RADIUS_M * np.cos(np.radians(0.5 * (la + la_new)))))
-            la = la_new
-            lat[:, k], lon[:, k] = la, lo
-        return lat, lon
-    return futuro_raw[..., fo.index("Latitude")], futuro_raw[..., fo.index("Longitude")]
+    n = futuro_raw.shape[1]
+    lat = np.empty(futuro_raw.shape[:2]); lon = np.empty(futuro_raw.shape[:2])
+    la = np.asarray(ultimo_raw[:, fo.index("Latitude")], dtype=np.float64)
+    lo = np.asarray(ultimo_raw[:, fo.index("Longitude")], dtype=np.float64)
+    for k in range(n):
+        la_new = la + np.degrees(futuro_raw[:, k, fo.index("dN")] / EARTH_RADIUS_M)
+        lo = lo + np.degrees(futuro_raw[:, k, fo.index("dE")]
+                             / (EARTH_RADIUS_M * np.cos(np.radians(0.5 * (la + la_new)))))
+        la = la_new
+        lat[:, k], lon[:, k] = la, lo
+    return lat, lon
 
 
 def previsione_centrale(ultimo_raw, futuri_raw, feature_order):
@@ -399,9 +380,7 @@ def previsione_centrale(ultimo_raw, futuri_raw, feature_order):
     traiettoria scelta a ogni passo (B, n), per prendere anche SOG, COG... di quel passo.
     Perche' non la media: le K traiettorie si aprono a ventaglio (chi gira a destra, chi a
     sinistra) e la loro media resta indietro, come se la nave rallentasse. Il medoide e' una
-    delle posizioni previste davvero. Misurato (v3, 1000 tratti a 300 s): errore mediano a 1 h
-    2,70 km contro 3,21 della media; dopo 4 h su una nave dritta la previsione fa l'87% della
-    strada contro il 78%."""
+    delle posizioni previste davvero."""
     K = futuri_raw.shape[0]
     pos = [posizioni_previste(ultimo_raw, futuri_raw[k], feature_order) for k in range(K)]
     la = np.stack([p[0] for p in pos])                       # (K, B, n)
@@ -413,7 +392,7 @@ def previsione_centrale(ultimo_raw, futuri_raw, feature_order):
 
 
 # === [notebook: punteggio a orizzonte] ===
-FEATURE_ORIZZONTE = ("Latitude", "Longitude", "dN", "dE")   # servono al punteggio a orizzonte (la v1 non ha dN, dE)
+FEATURE_ORIZZONTE = ("Latitude", "Longitude", "dN", "dE")   # feature usate dal punteggio a orizzonte
 
 
 def passi_orizzonte(conf, minuti=None):
@@ -432,16 +411,14 @@ def crea_rollout_orizzonte(model, traiettorie, passi):
     """Funzione TF f(x, origini): x (B, T, D) normalizzate, origini (B, O) interi -> (K, B, O, H, D)
     passi previsti (normalizzati), K = traiettorie, H = passi. Da ogni origine: legge la storia fino
     all'origine con la memoria del modello (latente dal posterior, come proietta), poi genera H passi
-    dal prior rimettendo in ingresso la propria previsione. Con la base "dritta_tempo" (v5, v9c) i
-    tempi dei ping intermedi sono quelli veri: quando arriva il punto da giudicare si sanno gia'.
-    v9c: la fiducia nella tabella e' quella di previsione. La lettura della storia si fa una volta
-    sola per tutte le origini della stessa finestra."""
+    dal prior rimettendo in ingresso la propria previsione. I tempi dei ping intermedi sono quelli
+    veri: quando arriva il punto da giudicare si sanno gia'. La fiducia nella tabella corrente e'
+    quella di previsione. La lettura della storia si fa una volta sola per tutte le origini della
+    stessa finestra."""
     cell = model.cell
     K, H = int(traiettorie), int(passi)
-    Dm = cell.data_size                 # feature previste (x puo' avere dopo le colonne della nave, v10)
-    tempi_veri = getattr(cell, "tipo_base", None) == "dritta_tempo"
-    fid = getattr(cell, "fiducia_previsione", None)
-    m_dt = tf.one_hot(cell.base_indici["delta_t"], cell.data_size, dtype=tf.float32) if tempi_veri else None
+    fid = cell.fiducia_previsione
+    m_dt = tf.one_hot(cell.base_indici["delta_t"], cell.data_size, dtype=tf.float32)
 
     @tf.function(reduce_retracing=True)
     def f(x, origini):
@@ -470,17 +447,16 @@ def crea_rollout_orizzonte(model, traiettorie, passi):
         x_prev = punto(orr)
         out = []
         for s in range(H):
-            x_t = punto(tf.minimum(orr + 1 + s, T - 1))[:, :Dm] if tempi_veri else None
+            x_t = punto(tf.minimum(orr + 1 + s, T - 1))
             xpe = cell.data_feat_extractor(x_prev)
             rnn_out, (h, c) = cell.rnn_cell(tf.concat([xpe, lat], -1), states=[h, c])
             lp = cell.latent_feat_extractor(cell.prior(rnn_out).sample())
             g = cell.generativa(lp, rnn_out, x_prev, x_t, fiducia=fid).mean()
-            if tempi_veri:
-                g = g * (1.0 - m_dt) + x_t * m_dt               # il tempo del ping e' quello vero
-            x_prev = cell.con_nave(g, x_prev)                   # v10: la nave resta quella
+            g = g * (1.0 - m_dt) + x_t * m_dt                   # il tempo del ping e' quello vero
+            x_prev = g
             lat = lp
             out.append(g)
-        return tf.reshape(tf.stack(out, 1), [K, B, O, H, Dm])
+        return tf.reshape(tf.stack(out, 1), [K, B, O, H, D])
     return f
 
 
@@ -518,7 +494,7 @@ def punteggi_orizzonte(model, conf, stats, x, mask, origini, traiettorie=ORIZZON
         b = np.arange(len(o))[:, None]
         oc, ac = np.clip(o, 0, T - 1), np.clip(o + H, 0, T - 1)
         p = denormalizza(np.asarray(f(x[s:s + lotto], oc.astype(np.int32))), stats, fo)   # (K, b, O, H, D)
-        r = denormalizza(x[s:s + lotto, :, :len(fo)], stats, fo)
+        r = denormalizza(x[s:s + lotto], stats, fo)
         la0, lo0 = r[b, oc, iLa], r[b, oc, iLo]                                            # (b, O)
         la_p = la0[None] + np.degrees(p[..., iN].sum(-1) / EARTH_RADIUS_M)                 # (K, b, O)
         lo_p = lo0[None] + np.degrees(p[..., iE].sum(-1) / (EARTH_RADIUS_M * np.cos(np.radians(la0[None]))))
@@ -546,7 +522,7 @@ def soglia_orizzonte(model, conf, stats, x, mask, traiettorie=ORIZZONTE_TRAIETTO
     origini = np.arange(origine_min, T - H)
     P = punteggi_orizzonte(model, conf, stats, x, mask, np.broadcast_to(origini, (len(x), len(origini))),
                            traiettorie, minuti)
-    sog0 = denormalizza(x[:, :, :len(fo)], stats, fo)[:, origini, fo.index("SOG")]
+    sog0 = denormalizza(x, stats, fo)[:, origini, fo.index("SOG")]
     ok = np.isfinite(P) & (sog0 >= sog_cancello)
     if not ok.any():
         raise ValueError(f"nessun punto di validazione con SOG >= {sog_cancello} nodi all'origine")
@@ -590,42 +566,26 @@ def soglia_per_punti(soglie, lat, lon):
 
 
 def soglie_da_validazione(model, conf, stats, npz_path, max_seq=None, campioni=16, seed=0,
-                          scorrevole=FINESTRE_SCORREVOLI, orizzonte=None, nave=None):
+                          scorrevole=FINESTRE_SCORREVOLI, orizzonte=None):
     """Soglie per cella dai punteggi delle sequenze di validazione salvate dal training
     (sequences_validation.npz: navi mai viste in training, normalizzate, senza le
     finestre ormeggiate). max_seq: al massimo tante sequenze, a caso (None: tutte).
     scorrevole (finestre scorrevoli in inferenza): i passi validi con almeno
     STORIA_MIN_SOGLIE punti di storia, che hanno una storia simile a quella dei punti
-    giudicati dalla finestra scorrevole (31 punti). Prima si usava solo l'ultimo punto delle
-    finestre piene: un punto per finestra, troppo pochi per le celle (sui giri in tondo di
-    valutazione/confronto_finestre.py il 75% dei punti finiva sulla soglia globale e se ne
-    trovava un terzo invece di due terzi).
+    giudicati dalla finestra scorrevole (31 punti) e sono molti piu' dell'ultimo punto di ogni
+    finestra (un punto per finestra sarebbe troppo poco per le celle).
     Altrimenti (finestre consecutive) tutti i passi validi dopo il riscaldamento.
-    orizzonte (default: si' se ORIZZONTE_MINUTI non e' None, con la finestra scorrevole, l'unico modo
-    in cui rileva_anomalie_traccia lo usa, e se il modello ha le FEATURE_ORIZZONTE, che la v1 non ha):
-    anche la soglia del punteggio a orizzonte (soglia_orizzonte, sulle stesse sequenze), in
-    soglie["orizzonte"].
-    nave (modelli v10): colonne della nave di ogni sequenza del file (N, C). None: quelle di
-    leggi_colonne_nave("validation") se sono tante quante le sequenze (sono quelle delle sequenze di
-    validazione della v3, usate da v4 a v10c), altrimenti nave sconosciuta per tutte (con un avviso)."""
+    orizzonte (default: si' se ORIZZONTE_MINUTI non e' None e con la finestra scorrevole, l'unico modo
+    in cui rileva_anomalie_traccia lo usa): anche la soglia del punteggio a orizzonte
+    (soglia_orizzonte, sulle stesse sequenze), in soglie["orizzonte"]."""
     d = np.load(npz_path)
     x, m = d["x"], d["mask"].astype(np.float32)
-    if colonne_nave_config(conf) and nave is None:
-        try:
-            nave = leggi_colonne_nave("validation", conf.get("cadence_sec", 300))
-        except FileNotFoundError:
-            nave = None
-        if nave is None or len(nave) != len(x):
-            warnings.warn("colonne della nave delle sequenze di validazione non trovate: nave sconosciuta "
-                          "per tutte", stacklevel=2)
-            nave = None
-    x = attacca_nave(x, conf, nave)
     if max_seq and len(x) > max_seq:
         idx = np.sort(np.random.default_rng(seed).choice(len(x), max_seq, replace=False))
         x, m = x[idx], m[idx]
     fo = list(conf["feature_order"])
     out = punteggi_a_lotti(model, x, m, campioni)
-    raw = denormalizza(x[:, :, :len(fo)], stats, fo)
+    raw = denormalizza(x, stats, fo)
     storia_min = STORIA_MIN_SOGLIE if scorrevole else PASSI_RISCALDAMENTO + 1
     v = m[:, 1:] > 0                     # colonna i = punto i+1 della finestra, che ha i+1 punti di storia
     v[:, :storia_min - 1] = False
@@ -634,9 +594,61 @@ def soglie_da_validazione(model, conf, stats, npz_path, max_seq=None, campioni=1
     soglie["scorrevole"] = bool(scorrevole)     # metodo con cui sono fatte: deve essere quello dell'inferenza
     soglie["storia_min"] = int(storia_min)      # punti di storia minimi dei punti usati
     if orizzonte is None:
-        orizzonte = ORIZZONTE_MINUTI is not None and bool(scorrevole) and all(k in fo for k in FEATURE_ORIZZONTE)
+        orizzonte = ORIZZONTE_MINUTI is not None and bool(scorrevole)
     if orizzonte:
         soglie["orizzonte"] = soglia_orizzonte(model, conf, stats, x, m)
+    return soglie
+
+
+def parametri_soglie():
+    """Parametri con cui sono fatte le soglie: se cambiano, le soglie salvate non valgono piu'."""
+    p = {"quantile": QUANTILE_SOSPETTO, "cella_deg": CELLA_GRADI, "min_punti": MIN_PUNTI_CELLA,
+         "quantile_estremo": QUANTILE_ESTREMO, "scorrevole": FINESTRE_SCORREVOLI,
+         "storia_min": STORIA_MIN_SOGLIE if FINESTRE_SCORREVOLI else PASSI_RISCALDAMENTO + 1}
+    o = None if ORIZZONTE_MINUTI is None or not FINESTRE_SCORREVOLI else {
+        "minuti": ORIZZONTE_MINUTI, "traiettorie": ORIZZONTE_TRAIETTORIE, "sog_cancello": SOG_CANCELLO_ORIZZONTE,
+        "quantile": QUANTILE_ORIZZONTE}
+    return p, o
+
+
+def impronta_file(percorso):
+    """sha1 di un file (i pesi): dice se le soglie salvate sono state fatte con questi pesi."""
+    with open(percorso, "rb") as f:
+        return hashlib.sha1(f.read()).hexdigest()
+
+
+def soglie_del_modello(model, conf, stats, checkpoint_dir, weights="best", npz_path=None, ricalcola=False,
+                       seme=0):
+    """Soglie per il rilevamento, salvate in soglie.json nella cartella del modello. Si leggono dal file
+    se sono state fatte con questi pesi (impronta del file) e con i parametri di oggi (parametri_soglie);
+    altrimenti si calcolano con soglie_da_validazione su tutte le sequenze di validazione (npz_path,
+    default sequences_validation.npz della cartella; qualche minuto) e si salvano. Il modello del repository
+    ha gia' il suo soglie.json: servono solo i pesi."""
+    f_soglie = os.path.join(checkpoint_dir, "soglie.json")
+    impronta = impronta_file(percorso_pesi(checkpoint_dir, weights))
+    p, o = parametri_soglie()
+    if os.path.exists(f_soglie) and not ricalcola:
+        with open(f_soglie) as f:
+            soglie = json.load(f)
+        salvato = soglie.get("orizzonte")
+        if salvato is not None and o is not None:
+            salvato = {k: salvato.get(k) for k in o}
+        if (soglie.get("pesi_sha1") == impronta and all(soglie.get(k) == v for k, v in p.items())
+                and salvato == o):
+            print(f"Soglie lette da {f_soglie}")
+            return soglie
+        print(f"Soglie in {f_soglie} fatte con altri pesi o altri parametri: si ricalcolano")
+    npz_path = npz_path or os.path.join(checkpoint_dir, "sequences_validation.npz")
+    if not os.path.exists(npz_path):
+        raise FileNotFoundError(f"per calcolare le soglie servono le sequenze di validazione: {npz_path} "
+                                "(le costruisce il training)")
+    t0 = time.time()
+    tf.random.set_seed(seme)
+    soglie = soglie_da_validazione(model, conf, stats, npz_path, orizzonte=o is not None)
+    soglie["pesi_sha1"] = impronta
+    with open(f_soglie, "w") as f:
+        json.dump(soglie, f, indent=1)
+    print(f"Soglie calcolate in {time.time() - t0:.0f} s e salvate in {f_soglie}")
     return soglie
 
 
@@ -734,7 +746,7 @@ def contrario_detection(v_A_, epsilon=CONTRARIO_EPSILON, p=QUANTILE_SOSPETTO):
 # === [notebook: rilevamento sulla traccia di una nave] ===
 def rileva_anomalie_traccia(df_nave, model, conf, stats, soglie, epsilon=CONTRARIO_EPSILON,
                             campioni=16, passi_riscaldamento=PASSI_RISCALDAMENTO,
-                            scorrevole=FINESTRE_SCORREVOLI, nave=None):
+                            scorrevole=FINESTRE_SCORREVOLI):
     """Traccia di UNA nave -> DataFrame punto per punto con:
     esito_finestra ("ok", "ormeggiata"), storia (punti prima di lui nella sua finestra),
     punteggio (ELBO del passo), soglia della cella, sospetto (punteggio < soglia), estremo
@@ -757,11 +769,9 @@ def rileva_anomalie_traccia(df_nave, model, conf, stats, soglie, epsilon=CONTRAR
     esce un avviso (warnings): le soglie vanno ricalcolate nello stesso modo.
     I punti impossibili (la nave salta lontano oltre V_MAX_IMPLICITA_NODI e torna: errore
     AIS o posizione falsificata) il modello non li vede: tornano nel risultato al loro
-    posto, senza punteggio, con esito_finestra "salto" e anomalia per regola.
-    nave (modelli v10): colonne della nave, per esempio colonne_nave_da_ais("Fishing", 24.0); None =
-    nave sconosciuta (attacca_nave)."""
-    fin = (finestre_scorrevoli(df_nave, conf, stats, nave) if scorrevole
-           else finestre_da_traccia(df_nave, conf, stats, nave))
+    posto, senza punteggio, con esito_finestra "salto" e anomalia per regola."""
+    fin = (finestre_scorrevoli(df_nave, conf, stats) if scorrevole
+           else finestre_da_traccia(df_nave, conf, stats))
     df = fin["df"]
     n = len(df)
     esito = np.array([""] * n, dtype=object)
@@ -772,8 +782,8 @@ def rileva_anomalie_traccia(df_nave, model, conf, stats, soglie, epsilon=CONTRAR
     so = soglie.get("orizzonte")                         # soglie senza orizzonte: niente punteggio a orizzonte
     if so is not None and not scorrevole:
         warnings.warn("punteggio a orizzonte solo con le finestre scorrevoli: qui non si calcola", stacklevel=2)
-    soglia_estrema = soglie.get("estrema", -np.inf)     # soglie vecchie senza "estrema": solo a contrario
-    modo_soglie = bool(soglie.get("scorrevole", False))   # soglie senza il campo: fatte prima, consecutive
+    soglia_estrema = soglie["estrema"]
+    modo_soglie = bool(soglie.get("scorrevole", False))   # soglie di calcola_soglie, senza il campo: consecutive
     if modo_soglie != bool(scorrevole):
         nome = {True: "scorrevoli", False: "consecutive"}
         warnings.warn(f"soglie calcolate con finestre {nome[modo_soglie]}, rilevamento con finestre "
@@ -842,7 +852,6 @@ def rileva_anomalie_traccia(df_nave, model, conf, stats, soglie, epsilon=CONTRAR
     # punto nuovo e' lontano da dove il modello lo aspettava, quindi il punteggio e' basso anche se va tutto
     # bene. Esempio: ping dopo 40 minuti, la nave nel frattempo ha girato: il punto e' a chilometri dalla
     # previsione. Va segnalato a parte (un AIS spento e' un segnale anche lui), non come movimento strano.
-    # Sulle tracce normali in movimento era la meta' dei falsi allarmi del punto estremo.
     buco_segnale = np.zeros(n, dtype=bool)
     if BUCO_SEGNALE_S is not None:
         with np.errstate(invalid="ignore"):
@@ -881,7 +890,7 @@ def rileva_anomalie_traccia(df_nave, model, conf, stats, soglie, epsilon=CONTRAR
     return df
 
 
-# === [notebook: funzioni di Pietro, corrette] ===
+# === [notebook: previsione del punto futuro e accuratezza] ===
 def predict_nth_future_point(
     ais_context_df,
     model,
@@ -891,20 +900,16 @@ def predict_nth_future_point(
     conf=None,
     campioni=16,
     centrale=True,
-    nave=None,
 ):
     """
     Predice l'n-esimo punto futuro di una traccia AIS, dato un contesto storico.
 
-    Correzioni v2:
-    - il modello legge TUTTA la storia (ultimi seq_len punti) con la sua memoria e poi
-      genera i passi futuri (prima partiva dal solo ultimo punto, a memoria vuota);
-    - si prende davvero il passo n-esimo (prima l'indice usciva dall'array);
-    - con dN/dE, Latitude e Longitude del vettore ritornato sono la posizione ottenuta
-      sommando gli spostamenti previsti all'ultimo punto osservato.
-    v5: con centrale=True (default) la previsione e' il medoide delle `campioni` traiettorie
-    (previsione_centrale), con centrale=False la loro media (come prima, resta indietro).
-    v10: nave = colonne della nave (attacca_nave; None = sconosciuta), serve conf del modello.
+    - il modello legge tutta la storia (ultimi seq_len punti) con la sua memoria e poi
+      genera i passi futuri fino all'n-esimo;
+    - Latitude e Longitude del vettore ritornato sono la posizione ottenuta sommando gli
+      spostamenti previsti (dN, dE) all'ultimo punto osservato;
+    - con centrale=True (default) la previsione e' il medoide delle `campioni` traiettorie
+      (previsione_centrale), con centrale=False la loro media (resta indietro).
 
     Returns:
         np.ndarray: l'n-esimo punto futuro predetto (feature normalizzate), o None.
@@ -926,7 +931,7 @@ def predict_nth_future_point(
         print(f"Contesto non utilizzabile: {esito}")
         return None
     n_storia = int(m.sum())
-    x = attacca_nave(normalize_sequences(x_raw[None, :n_storia], normalization_stats, fo), conf, nave)
+    x = normalize_sequences(x_raw[None, :n_storia], normalization_stats, fo)
     proietta = funzioni_inferenza(model, campioni)["proietta"]
     if centrale:
         futuri = np.asarray(proietta(x, n_storia, int(nth_point_index), True, True))    # (K, 1, n, D)
@@ -956,20 +961,16 @@ def detect_anomaly_future_prediction(
     conf=None,
     soglie=None,
     campioni=16,
-    nave=None,
 ):
     """
     Dice se il punto futuro vero (true_future_df, una riga) e' anomalo, dato il contesto.
 
-    v2: si calcola il punteggio del punto (ELBO del passo, con la storia letta dal
-    modello) e lo si confronta con le soglie (soglie = calcola_soglie(...) sui dati di
-    validazione). Un punto da solo e' anomalo se sta sotto la soglia estrema (lo 0,1%
+    Si calcola il punteggio del punto (ELBO del passo, con la storia letta dal
+    modello) e lo si confronta con le soglie (soglie_da_validazione o calcola_soglie sui
+    dati di validazione). Un punto da solo e' anomalo se sta sotto la soglia estrema (lo 0,1%
     piu' basso dei punteggi normali): sotto la soglia della cella (10%) e' solo sospetto,
-    perche' ci finisce un punto normale su 10. Con soglie vecchie senza "estrema" si usa
-    la soglia della cella. Prima si confrontava una previsione fatta dal solo ultimo
-    punto con una soglia di 3 deviazioni standard, che non scattava mai per la posizione.
-    anomaly_threshold_factor resta solo per compatibilita'.
-    v10: nave = colonne della nave (attacca_nave; None = sconosciuta), serve conf del modello.
+    perche' ci finisce un punto normale su 10. anomaly_threshold_factor non e' usato: la
+    decisione viene dalle soglie.
     """
     if prediction_steps != 1:
         raise ValueError("Il punteggio e' definito per il punto successivo: prediction_steps=1.")
@@ -977,7 +978,7 @@ def detect_anomaly_future_prediction(
         print("True future DataFrame must contain exactly one row for comparison.")
         return True
     if soglie is None:
-        raise ValueError("Servono le soglie: soglie = calcola_soglie(...) sui dati di validazione.")
+        raise ValueError("Servono le soglie: soglie = soglie_del_modello(...) (o soglie_da_validazione).")
     fo = list(feature_order)
     conf = conf or config_minima(fo)
     T = conf.get("seq_len", seq_len)
@@ -989,14 +990,11 @@ def detect_anomaly_future_prediction(
         print(f"Sequenza (contesto + punto futuro) non utilizzabile: {esito}")
         return False
     n = int(m.sum())
-    x = attacca_nave(normalize_sequences(x_raw[None], normalization_stats, fo), conf, nave)
+    x = normalize_sequences(x_raw[None], normalization_stats, fo)
     out = funzioni_inferenza(model, campioni)["punteggi"](x, m[None])
     punteggio = float(np.asarray(out["elbo"])[0, n - 2])
     ultimo = combined.iloc[-1]
     soglia = float(soglia_per_punti(soglie, [ultimo["Latitude"]], [ultimo["Longitude"]])[0])
-    if "estrema" not in soglie:
-        print(f"Punteggio del punto futuro: {punteggio:.2f} | soglia della sua cella: {soglia:.2f}")
-        return punteggio < soglia
     print(f"Punteggio del punto futuro: {punteggio:.2f} | soglia della sua cella (sospetto): {soglia:.2f} "
           f"| soglia estrema (anomalo): {soglie['estrema']:.2f}")
     return punteggio < min(soglia, soglie["estrema"])
@@ -1015,7 +1013,6 @@ def evaluate_prediction_accuracy(
     campioni=16,
     plot=True,
     centrale=True,
-    navi=None,
 ):
     """
     Errore della previsione a prediction_lookahead_hours ore su dati veri.
@@ -1026,7 +1023,6 @@ def evaluate_prediction_accuracy(
     "va dritta alla stessa velocita'". centrale: come in predict_nth_future_point.
     Ritorna un dict di liste: errori di latitudine e longitudine (gradi e km),
     distanza (km), SOG (nodi), COG (gradi), e gli stessi per la regola.
-    v10: navi = {MMSI: colonne della nave} (attacca_nave); le navi che mancano sono sconosciute.
     """
     fo = list(feature_order)
     conf = conf or config_minima(fo)
@@ -1053,8 +1049,7 @@ def evaluate_prediction_accuracy(
                     ctx["Latitude"], ctx["Longitude"], ctx["SOG"],
                     conf["moored_radius_m"], conf["moored_sog_max"]):
                 continue
-            pred = predict_nth_future_point(ctx, model, normalization_stats, fo, steps, conf, campioni, centrale,
-                                            (navi or {}).get(mmsi))
+            pred = predict_nth_future_point(ctx, model, normalization_stats, fo, steps, conf, campioni, centrale)
             if pred is None:
                 continue
             p = denormalizza(pred[None], normalization_stats, fo)[0]

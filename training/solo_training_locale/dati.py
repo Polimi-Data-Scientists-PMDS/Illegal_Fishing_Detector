@@ -1,24 +1,13 @@
-"""MARCS — dati: dai CSV dei block alle sequenze del modello, e le colonne della nave.
+"""MARCS — dati: dai CSV dei block alle sequenze del modello.
 
 Passi (li usa train_in_locale.py; li usano uguali anche l'inferenza e la valutazione):
 1. lettura dei block_*_clean_<N>s.csv (dataset_dnmk/locale/merge_ais.py + resample.py), nave per nave;
 2. feature per punto (FEATURE_ORDER): posizione, spostamento dal punto prima in metri (dN, dE), SOG,
    COG come seno e coseno, secondi dal punto prima (delta_t);
 3. finestre di seq_len = 32 punti consecutivi della stessa nave. Si scartano le finestre con un buco
-   di piu' di un'ora, quelle di navi ormeggiate (v2) e quelle con un salto impossibile (v3, oltre 50
-   nodi); i punti isolati impossibili si tolgono;
+   di piu' di un'ora, quelle di navi ormeggiate e quelle con un salto impossibile (oltre 50 nodi);
+   i punti isolati impossibili si tolgono;
 4. normalizzazione z-score con le statistiche delle sequenze di training (normalization_stats.json).
-
-Colonne della nave (v10). Tipo e lunghezza della nave non cambiano lungo la traccia: si aggiungono a ogni
-punto della sequenza 11 colonne uguali (NOMI_COLONNE_NAVE):
-    gruppo         gruppo per la tabella corrente (GRUPPI_NAVE), lo usa solo la tabella;
-    categoria_*    8 colonne, una sola a 1 (CATEGORIE);
-    lunghezza      log(1 + L) / log(401), L in metri tagliata a 400 (0 se non nota);
-    lunghezza_ok   1 se la lunghezza e' nota.
-Vengono dai file AIS grezzi (Ship type, Length), abbinati per MMSI alle sequenze di 300s_v3:
-dataset_dnmk/locale/colonne_extra.py -> sequenze_mmsi.py -> sequenze_extra.py, che scrivono
-dataset_dnmk/dataset_pulito/300s_extra/sequenze_extra_{training,validation}.npz nello stesso ordine
-delle sequenze di training/checkpoints/300s_v3/sequences*.npz.
 """
 
 import gc
@@ -28,10 +17,6 @@ import os
 import numpy as np
 import pandas as pd
 
-# Colonne della nave delle sequenze (nel notebook la cartella e' su Google Drive)
-CARTELLA_COLONNE_NAVE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                                     "dataset_dnmk", "dataset_pulito", "{cadenza}s_extra")
-
 # === [notebook: costanti dei dati] ===
 # Filtro temporale: scarta delta_t > 1h sia nelle statistiche di normalizzazione
 # sia nella costruzione sequenze. Tenerli coerenti: se metti dt grande nello
@@ -39,7 +24,7 @@ CARTELLA_COLONNE_NAVE = os.path.join(os.path.dirname(os.path.dirname(os.path.dir
 # dai gap notturni / AIS spento e la feature delta_t collassa a ~0 dopo z-score.
 MAX_DELTA_T_SECONDS = 3600
 
-# Navi ormeggiate (fix v2): una finestra e' "ormeggiata" se tutti i punti stanno
+# Navi ormeggiate: una finestra e' "ormeggiata" se tutti i punti stanno
 # entro MOORED_RADIUS_M metri dalla posizione mediana e la SOG resta sempre sotto
 # MOORED_SOG_MAX nodi. Queste finestre escono da training/statistiche/validazione.
 # Le navi all'ancora girano attorno all'ancora per decine-centinaia di metri e restano.
@@ -47,26 +32,24 @@ MAX_DELTA_T_SECONDS = 3600
 MOORED_RADIUS_M = 30.0
 MOORED_SOG_MAX  = 0.5
 
-# Salti impossibili (fix v3): errori AIS in cui un punto salta a centinaia di km e
+# Salti impossibili: errori AIS in cui un punto salta a centinaia di km e
 # 5 minuti dopo la nave e' di nuovo dov'era. Se per arrivare a un punto e ripartire
 # la nave avrebbe dovuto superare V_MAX_IMPLICITA_NODI (velocita' calcolata dalle
 # posizioni, non quella dichiarata), il punto si toglie (punti_impossibili); se il
 # salto resta (la nave non torna), nel training la finestra si scarta come per i buchi.
 # 50 nodi come SOG_MAX della pulizia (dataset_dnmk/locale/clean_ais.py): fra 35 e 40
 # nodi ci sono traghetti veloci veri (la SOG dichiarata coincide nel 96% dei passi),
-# sopra 50 la SOG dichiarata non coincide quasi mai. Nel training v2 erano lo 0,018%
-# dei passi, ma facevano i picchi di loss e gonfiavano la std di dN/dE (2,2-3 km
-# invece di 1 km).
+# sopra 50 la SOG dichiarata non coincide quasi mai. Sono lo 0,018% dei passi, ma senza
+# il filtro fanno i picchi di loss e gonfiano la std di dN/dE (2,2-3 km invece di 1 km).
 V_MAX_IMPLICITA_NODI = 50.0
 NODO_MS = 1852.0 / 3600.0
 
 EARTH_RADIUS_M = 6_371_000.0
 
-# v2: oltre alla posizione assoluta, lo spostamento dal punto prima (metri verso
+# Oltre alla posizione assoluta, lo spostamento dal punto prima (metri verso
 # nord dN e verso est dE). La posizione assoluta normalizzata su tutta la Danimarca
 # non vede errori di 1 km; lo spostamento in 5 minuti ha scala ~1 km.
 FEATURE_ORDER  = ["Latitude", "Longitude", "dN", "dE", "SOG", "COG_sin", "COG_cos", "delta_t"]
-FEATURE_ORDER_V1 = ["Latitude", "Longitude", "SOG", "COG_sin", "COG_cos", "delta_t"]
 
 # === [notebook: feature, ormeggio, statistiche] ===
 DTYPE_MAP = {
@@ -88,7 +71,7 @@ def build_features_for_chunk(df):
     df["COG_sin"] = np.sin(rad).astype("float32")
     df["COG_cos"] = np.cos(rad).astype("float32")
     df["delta_t"] = df["Timestamp"].diff().dt.total_seconds().fillna(0.0).astype("float32")
-    # v2: spostamento dal punto prima, in metri (nord, est). Primo punto: 0, come delta_t.
+    # spostamento dal punto prima, in metri (nord, est). Primo punto: 0, come delta_t.
     lat_r = np.deg2rad(pd.to_numeric(df["Latitude"],  errors="coerce").to_numpy(dtype="float64"))
     lon_r = np.deg2rad(pd.to_numeric(df["Longitude"], errors="coerce").to_numpy(dtype="float64"))
     lat_prev = np.concatenate([lat_r[:1], lat_r[:-1]])
@@ -253,7 +236,7 @@ def window_to_raw_sequence(df, seq_len, feature_order, max_delta_t_seconds=None,
     esito: "ok", "vuota", "gap" (buco > max_delta_t_seconds), "salto", "ormeggiata".
     Righe di riempimento: copia dell'ultima riga con delta_t, dN, dE = 0 e mask 0.
     Usata uguale da training, validazione e inferenza.
-    v3: con v_max_kn (training e validazione) prima si tolgono i punti impossibili
+    Con v_max_kn (training e validazione) prima si tolgono i punti impossibili
     (punti_impossibili) e, se resta un passo piu' veloce di v_max_kn nodi, la finestra
     si scarta ("salto"), come per i buchi. In inferenza v_max_kn resta None: i punti
     impossibili li toglie finestre_da_traccia sulla traccia intera."""
@@ -293,9 +276,9 @@ def build_sequences_from_csvs(csv_dir, seq_len=32, feature_order=None,
     """Costruisce sequenze GREZZE (non normalizzate) (N, seq_len, features) + mask
     leggendo i block_ CSV in streaming. Il buffer per MMSI vive solo dentro un
     block: al cambio block fa flush parziale e reset (block isolati per design).
-    v2: le finestre ormeggiate vengono scartate (drop_moored) e la normalizzazione
+    Le finestre ormeggiate vengono scartate (drop_moored) e la normalizzazione
     si fa dopo, con compute_stats_from_sequences / normalize_sequences.
-    v3: con v_max_kn i punti impossibili escono e le finestre con un salto che resta
+    Con v_max_kn i punti impossibili escono e le finestre con un salto che resta
     vengono scartate (window_to_raw_sequence).
     Ritorna (x_raw, mask, conteggi degli esiti e dei punti impossibili tolti)."""
     if feature_order is None:
@@ -395,80 +378,3 @@ def prepare_npz(csv_dir, npy_path, stats, seq_len, feature_order,
     np.savez_compressed(npy_path, x=x, mask=mask)
     print(f"[NPY] Salvate {len(x)} sequenze in {npy_path}")
     return stats, counts
-
-
-# === [notebook: colonne della nave (v10)] ===
-CATEGORIE = ["sconosciuto", "pesca", "merci", "cisterna", "passeggeri", "diporto", "servizio", "altro"]
-# Gruppi della tabella corrente: navi che seguono rotte simili. Le categorie poco numerose o senza rotte
-# fisse (diporto, servizio, altro, sconosciuto) stanno insieme in "altre".
-GRUPPI_NAVE = ["altre", "pesca", "merci e cisterne", "passeggeri"]
-GRUPPO_DI_CATEGORIA = np.array([0, 1, 2, 2, 3, 0, 0, 0], np.int64)      # indice in CATEGORIE -> gruppo
-NOMI_COLONNE_NAVE = ["gruppo"] + [f"categoria_{c}" for c in CATEGORIE] + ["lunghezza", "lunghezza_ok"]
-LUNGHEZZA_MAX_M = 400.0
-
-
-def colonne_nave(categoria, lunghezza):
-    """(N,) categoria (indice in CATEGORIE) e lunghezza (metri, NaN se non nota) -> (N, 11) float32.
-    Esempio: peschereccio di 24 m -> gruppo 1, categoria_pesca 1, lunghezza log(25)/log(401) = 0,54, ok 1."""
-    categoria = np.asarray(categoria, np.int64)
-    n = len(categoria)
-    out = np.zeros((n, len(NOMI_COLONNE_NAVE)), np.float32)
-    out[:, 0] = GRUPPO_DI_CATEGORIA[categoria]
-    out[np.arange(n), 1 + categoria] = 1.0
-    L = np.asarray(lunghezza, np.float64)
-    ok = np.isfinite(L) & (L > 0)
-    out[:, 1 + len(CATEGORIE)] = np.where(
-        ok, np.log1p(np.clip(np.nan_to_num(L), 0, LUNGHEZZA_MAX_M)) / np.log(LUNGHEZZA_MAX_M + 1), 0.0)
-    out[:, 2 + len(CATEGORIE)] = ok
-    return out
-
-
-# Tipo di nave dei file AIS ("Ship type") -> categoria. I tipi non elencati vanno in "altro", quelli vuoti
-# (TIPI_VUOTI) in "sconosciuto". Stessa regola usata per le colonne delle sequenze di training.
-CATEGORIA_DI = {
-    "Fishing": "pesca", "Cargo": "merci", "Tanker": "cisterna", "Passenger": "passeggeri", "HSC": "passeggeri",
-    "Pleasure": "diporto", "Sailing": "diporto",
-    "Tug": "servizio", "Towing": "servizio", "Towing long/wide": "servizio", "Pilot": "servizio", "SAR": "servizio",
-    "Dredging": "servizio", "Port tender": "servizio", "Law enforcement": "servizio", "Military": "servizio",
-    "Anti-pollution": "servizio", "Diving": "servizio", "Medical": "servizio",
-}
-TIPI_VUOTI = {"", "undefined", "unknown", "unknown value", "nan", "none", "not available"}
-
-
-def categoria_da_tipo_ais(tipo):
-    """Indice in CATEGORIE del tipo AIS di una nave. Esempi: "Fishing" -> pesca, "Reserved" -> altro,
-    "Undefined" o None -> sconosciuto."""
-    if not isinstance(tipo, str) or tipo.strip().lower() in TIPI_VUOTI:
-        return CATEGORIE.index("sconosciuto")
-    return CATEGORIE.index(CATEGORIA_DI.get(tipo.strip(), "altro"))
-
-
-def colonne_nave_da_ais(tipo, lunghezza=None):
-    """Colonne della nave (11,) da tipo AIS e lunghezza in metri (None se non nota), per l'inferenza su
-    una nave nuova. Esempio: colonne_nave_da_ais("Fishing", 24.0)."""
-    L = np.nan if lunghezza is None else float(lunghezza)
-    return colonne_nave([categoria_da_tipo_ais(tipo)], [L])[0]
-
-
-def leggi_navi(cadenza=300, cartella=None):
-    """{MMSI: colonne della nave} da navi.csv (una riga per nave: tipo AIS e lunghezza, scritto dalla
-    pipeline delle colonne della nave), per l'inferenza sulle tracce dei block. {} se il file non c'e'."""
-    f = os.path.join(cartella or CARTELLA_COLONNE_NAVE.format(cadenza=cadenza), "navi.csv")
-    if not os.path.exists(f):
-        return {}
-    navi = pd.read_csv(f, usecols=["MMSI", "tipo", "lunghezza"])
-    col = colonne_nave([categoria_da_tipo_ais(t) for t in navi["tipo"]], navi["lunghezza"].to_numpy(np.float64))
-    return dict(zip(navi["MMSI"].tolist(), col))
-
-
-def leggi_colonne_nave(split, cadenza=300, cartella=None):
-    """Colonne della nave delle sequenze di training o validazione (split "training" / "validation")."""
-    cartella = cartella or CARTELLA_COLONNE_NAVE.format(cadenza=cadenza)
-    z = np.load(os.path.join(cartella, f"sequenze_extra_{split}.npz"))
-    return colonne_nave(z["categoria"], z["lunghezza"])
-
-
-def con_colonne_nave(x, colonne):
-    """x (N, T, D) normalizzata, colonne (N, C) -> (N, T, D + C): le colonne ripetute a ogni punto."""
-    x = np.asarray(x, np.float32)
-    return np.concatenate([x, np.broadcast_to(colonne[:, None, :], x.shape[:2] + (colonne.shape[1],))], -1)

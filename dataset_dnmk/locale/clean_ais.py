@@ -1,17 +1,17 @@
 """
-AIS Dataset Cleaner — v2 (production-like)
-==========================================
+AIS Dataset Cleaner
+===================
 STEP 2 della pipeline MARCS.
 
 Legge i CSV giornalieri INTEGRI da dataset_completo/, applica i filtri, DECIMA alla
 cadenza base di 30s.
 
-NOVITÀ: Elaborazione e salvataggio GIORNO PER GIORNO con Checkpointing.
-Se lo script si interrompe, ripartirà ignorando i file già elaborati
+Elaborazione e salvataggio GIORNO PER GIORNO con checkpoint: se lo script si interrompe,
+ripartirà ignorando i file già elaborati
 (--rifai per rielaborarli, per esempio dopo aver cambiato i filtri).
 
 Filtri: tipo di trasponditore (Class A/B), SOG fra 0 e --sog-max, COG valido, posizione
-dentro l'area danese, decimazione a --intervallo secondi, poi (v3) i salti impossibili:
+dentro l'area danese, decimazione a --intervallo secondi, poi i salti impossibili:
 un punto in cui la nave, per arrivarci e ripartire, avrebbe dovuto superare --v-max nodi
 (es. da Skagen allo Stretto di Dover e ritorno in 10 minuti) si toglie. Stessa funzione
 del training (training/solo_training_locale/dati.py, punti_impossibili). Infine le navi con meno di
@@ -53,7 +53,7 @@ COG_NA   = 360.0
 LAT_MIN, LAT_MAX = 50.0, 62.0           
 LON_MIN, LON_MAX = 0.0, 20.0
 
-# Salti impossibili (v3): errori AIS in cui un punto salta a centinaia di km e la nave
+# Salti impossibili: errori AIS in cui un punto salta a centinaia di km e la nave
 # torna dov'era. Sopra V_MAX_IMPLICITA_NODI (velocita' calcolata dalle posizioni, non
 # quella dichiarata) il punto si toglie. 50 nodi come SOG_MAX: fra 35 e 40 nodi ci sono
 # traghetti veloci veri, sopra 50 la SOG dichiarata non coincide quasi mai.
@@ -284,7 +284,7 @@ def parser_opzioni():
     ap = argparse.ArgumentParser(
         description="STEP 2 MARCS: pulizia dei CSV AIS giornalieri (filtri, decimazione, salti impossibili).")
     ap.add_argument("cadenza", nargs="?", type=int, default=None,
-                    help="come --intervallo (forma vecchia: clean_ais.py 30)")
+                    help="come --intervallo (forma posizionale: clean_ais.py 30)")
     ap.add_argument("--intervallo", type=int, default=None,
                     help=f"un punto ogni quanti secondi per nave (default {INTERVAL})")
     ap.add_argument("--cartella", "--folder", dest="cartella", default=COMPLETO_DIR,

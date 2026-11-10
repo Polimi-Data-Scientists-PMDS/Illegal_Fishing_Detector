@@ -1,19 +1,19 @@
 """MARCS — come si allena il modello: perdita, passo di training, validazione e ciclo delle epoche.
 
 Perdita = ELBO + lambda * perdita a piu' passi.
-- ELBO (come nel codice iniziale): quanto il modello si aspettava ogni punto vero sapendo i punti prima
+- ELBO (come GeoTrackNet): quanto il modello si aspettava ogni punto vero sapendo i punti prima
   (ricostruzione) piu' la KL fra posterior e prior del latente. Insegna il punto dopo.
-- Perdita a piu' passi (v6, dalla v9c sempre accesa, lambda = 1): dai punti 11 e 19 di ogni sequenza il
+- Perdita a piu' passi (lambda = 1): dai punti 11 e 19 di ogni sequenza il
   modello prevede da solo i 12 passi dopo (1 ora a 300 s), con il latente medio, la fiducia della
   tabella fissa a 1 e le ore vere dei ping. Si paga log(1 + errore / 1 km) sulla posizione a ogni passo.
   Perche': con il solo ELBO il modello impara bene il punto dopo ma, lasciato andare da solo, la
-  previsione deriva (sulle navi dritte rallentava: dopo 4 ore aveva fatto il 77% della strada vera).
+  previsione deriva (sulle navi dritte rallenta e resta indietro rispetto alla strada vera).
   Il logaritmo fa pesare un errore da 100 m a 200 m quanto uno da 5 a 10 km: contano tutte le navi, non
   solo quelle che sbagliano di piu'.
   Esempio: errore a 1 ora di 1 km -> log(2) = 0,69; di 3 km -> log(4) = 1,39.
 
-Rispetto al codice iniziale (VRNNTrainer con il solo ELBO, 40 epoche fisse, nessuna validazione):
-- clipping del gradiente sulla norma globale (v2; prima tensore per tensore);
+Training:
+- clipping del gradiente sulla norma globale;
 - a ogni epoca: ELBO e perdita a piu' passi su tutta la validazione, ed errori di previsione a 30 minuti
   e a 1 ora contro la regola "va dritta" su 12.000 sequenze di validazione;
 - si tiene la migliore epoca per ELBO + lambda * passi in validazione (weights_best), si dimezza il
@@ -31,7 +31,7 @@ import time
 import numpy as np
 import tensorflow as tf
 
-from dati import NODO_MS, con_colonne_nave
+from dati import NODO_MS
 
 
 # === [notebook: perdita e passo di training] ===
@@ -46,17 +46,11 @@ class Allenatore:
         self.scala_m = float(scala_m)
         self.grad_clip_norm = grad_clip_norm
         cell = model.cell
-        if self.lam > 0 and cell.tipo_base is None:
-            raise ValueError("la perdita a piu' passi serve un modello con base (v4 in poi): le statistiche "
-                             "delle feature per i metri sono nella cella")
-        self.tempo_vero = cell.tipo_base == "dritta_tempo"
-        if cell.tipo_base is not None:
-            i = cell.base_indici
-            self.iN, self.iE, self.iDT = i["dN"], i["dE"], i["delta_t"]
-            self.m_dt = tf.one_hot(self.iDT, cell.data_size)   # colonna delta_t: si rimette quella vera
+        i = cell.base_indici
+        self.iN, self.iE, self.iDT = i["dN"], i["dE"], i["delta_t"]
+        self.m_dt = tf.one_hot(self.iDT, cell.data_size)   # colonna delta_t: si rimette quella vera
         # in previsione la tabella si segue per intero (fiducia fissa), come in inferenza
-        self.fiducia_previsione = ((1.0 if cell.fiducia_previsione is None else cell.fiducia_previsione)
-                                   if cell.usa_fiducia else None)
+        self.fiducia_previsione = cell.fiducia_previsione
         self.trackers = {k: tf.keras.metrics.Mean(name=k) for k in ("loss", "elbo", "recon", "kl", "passi")}
         self._previsioni = {}
 
@@ -68,27 +62,24 @@ class Allenatore:
         """Dal punto t0 (storia vera letta fino a t0) prevede da solo i passi t0+1..t0+H.
         Ritorna gli errori in metri (B, H) della posizione (spostamenti sommati) rispetto al vero."""
         cell = self.model.cell
-        D = cell.data_size
         (h, c), lat = stato
         xp = x[:, t0]
         cn_p = ce_p = cn_t = ce_t = 0.0
         errori = []
         for s in range(1, self.passi + 1):
-            xt = x[:, t0 + s, :D]
+            xt = x[:, t0 + s]
             xpe = cell.data_feat_extractor(xp)
             rnn_out, (h, c) = cell.rnn_cell(tf.concat([xpe, lat], -1), states=[h, c], training=training)
             prior = cell.prior(rnn_out)
             lp = cell.latent_feat_extractor(prior.loc if media else prior.sample())
-            g = cell.generativa(lp, rnn_out, xp, xt if self.tempo_vero else None,
-                                fiducia=self.fiducia_previsione).mean()
-            if self.tempo_vero:
-                g = g * (1.0 - self.m_dt) + xt * self.m_dt
+            g = cell.generativa(lp, rnn_out, xp, xt, fiducia=self.fiducia_previsione).mean()
+            g = g * (1.0 - self.m_dt) + xt * self.m_dt
             cn_p += self._metri(g[:, self.iN], self.iN)
             ce_p += self._metri(g[:, self.iE], self.iE)
             cn_t += self._metri(xt[:, self.iN], self.iN)
             ce_t += self._metri(xt[:, self.iE], self.iE)
             errori.append(tf.sqrt(tf.square(cn_p - cn_t) + tf.square(ce_p - ce_t) + 1.0))
-            xp, lat = cell.con_nave(g, xp), lp
+            xp, lat = g, lp
         return tf.stack(errori, 1)
 
     def perdite(self, x, mask, training):
@@ -169,11 +160,11 @@ class Allenatore:
 
 
 # === [notebook: errori di previsione] ===
-def errori_previsione(allenatore, x, m, colonne=None, t0=19, lotto=512):
+def errori_previsione(allenatore, x, m, t0=19, lotto=512):
     """Errori in metri a ogni passo da t0 (storia di t0+1 punti), del modello (latente medio, ore vere
     dei ping) e della regola "va dritta" (SOG e COG del punto t0, ore vere), sulle finestre in
-    navigazione: SOG >= 2 nodi al punto t0 e mediana >= 2 da t0 in poi. x: (N, T, D) normalizzata,
-    colonne: colonne della nave (N, C) o None. Ritorna (errori modello, errori regola, finestre usate)."""
+    navigazione: SOG >= 2 nodi al punto t0 e mediana >= 2 da t0 in poi. x: (N, T, D) normalizzata.
+    Ritorna (errori modello, errori regola, finestre usate)."""
     cell = allenatore.model.cell
     H = allenatore.passi
     ok = m[:, t0:t0 + H + 1].min(1) > 0
@@ -181,8 +172,8 @@ def errori_previsione(allenatore, x, m, colonne=None, t0=19, lotto=512):
     i = cell.base_indici
     sog = x[:, :, i["SOG"]] * std[i["SOG"]] + mu[i["SOG"]]
     ok &= (sog[:, t0] >= 2) & (np.median(sog[:, t0:t0 + H + 1], 1) >= 2)
-    xs = x[ok] if colonne is None else con_colonne_nave(x[ok], colonne[ok])
-    raws = x[ok] * std + mu
+    xs = x[ok]
+    raws = xs * std + mu
     f = allenatore.previsione(t0)
     Em = np.concatenate([f(tf.constant(xs[a:a + lotto])).numpy() for a in range(0, len(xs), lotto)], 0)
     dt = np.cumsum(raws[:, t0 + 1:t0 + H + 1, i["delta_t"]], 1)
@@ -220,23 +211,19 @@ def allena(allenatore, cartella, training, validazione, epoche, pazienza, lr_paz
            batch_size=32, n_errori=12000, seme_lotti=1000, stampa_ogni=1000):
     """Ciclo delle epoche con validazione, learning rate, stop anticipato e checkpoint.
 
-    training / validazione: (x (N, T, D) normalizzata, mask (N, T), colonne della nave (N, C) o None).
+    training / validazione: (x (N, T, D) normalizzata, mask (N, T)).
     cartella: checkpoint del modello; se c'e' last_epoch.json si riprende da li' (stessi pesi, learning
     rate e stato dello stop anticipato). Ordine dei lotti: permutazione con seme seme_lotti + epoca
     (diversa a ogni epoca, uguale se si rilancia). Ritorna lo stato finale (migliore epoca e totale)."""
     model = allenatore.model
     wdir = os.path.join(cartella, "weights")
     os.makedirs(wdir, exist_ok=True)
-    x, m, col = training
-    xv8, mv, colv = validazione
-    xv = xv8 if colv is None else con_colonne_nave(xv8, colv)
-    iv = np.sort(np.random.default_rng(0).choice(len(xv8), min(n_errori, len(xv8)), replace=False))
+    x, m = training
+    xv, mv = validazione
+    iv = np.sort(np.random.default_rng(0).choice(len(xv), min(n_errori, len(xv)), replace=False))
 
     def errori():
-        # v1-v3 (senza base) non hanno le statistiche per i metri nella cella: niente errori in metri
-        if model.cell.tipo_base is None:
-            return None
-        Em, Er, _ = errori_previsione(allenatore, xv8[iv], mv[iv], None if colv is None else colv[iv])
+        Em, Er, _ = errori_previsione(allenatore, xv[iv], mv[iv])
         return riassunto_errori(Em, Er)
 
     stato = {"best": None, "best_epoch": None, "senza": 0}
@@ -265,7 +252,7 @@ def allena(allenatore, cartella, training, validazione, epoche, pazienza, lr_paz
         idx = np.random.default_rng(seme_lotti + ep).permutation(len(x))
         for s in range(len(x) // batch_size):
             i = np.sort(idx[s * batch_size:(s + 1) * batch_size])
-            allenatore.train_step(x[i] if col is None else con_colonne_nave(x[i], col[i]), m[i])
+            allenatore.train_step(x[i], m[i])
             if (s + 1) % stampa_ogni == 0:
                 print(f"[Epoca {ep:03d} | passo {s + 1:05d}] " + "  ".join(
                     f"{k} {float(v.result()):.4f}" for k, v in allenatore.trackers.items())
@@ -283,7 +270,6 @@ def allena(allenatore, cartella, training, validazione, epoche, pazienza, lr_paz
               + ("  <- nuovo migliore" if meglio else f"  ({stato['senza']} senza miglioramento)")
               + f" | {(time.time() - t0) / 60:.1f} min", flush=True)
         stampa_errori(e, "  ")
-        e = e or {k: float("nan") for k in ("modello_6", "regola_6", "modello_12", "regola_12")}
         nuovo = not os.path.exists(log)
         with open(log, "a") as f:
             if nuovo:

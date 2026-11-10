@@ -1,13 +1,13 @@
 {
-  "training": "training/checkpoints/300s_v3/sequences.npz",
-  "validazione": "training/checkpoints/300s_v3/sequences_validation.npz",
-  "colonne_nave": null,
+  "training": "training/checkpoints/300s/sequences.npz",
+  "validazione": "training/checkpoints/300s/sequences_validation.npz",
   "max_sequenze": null,
-  "comando": "python training/solo_training_locale/train_in_locale.py --variante v9c --sequenze 300s_v3 --cartella 300s_v9c_zero_lungo --epoche 100",
+  "comando": "python training/solo_training_locale/train_in_locale.py --sequenze 300s --cartella 300s --epoche 60",
   "codice": {
-    "commit": "b9dcc94",
-    "cartella": "training/in_corso_v9c_zero"
+    "commit": "44d0752",
+    "cartella": "training/solo_training_locale"
   },
+  "data": "2026-11-09 20:44",
   "config": {
     "data_dim": 8,
     "seq_len": 32,
@@ -19,15 +19,7 @@
     ],
     "encoded_data_size": 32,
     "encoded_latent_size": 32,
-    "generative_class": "normal",
     "latent_sigma_min": 0.0001,
-    "base_generativa": "dritta_tempo",
-    "tabella_corrente": true,
-    "fiducia": true,
-    "colonne_nave": false,
-    "gruppi_tabella": null,
-    "verso_unica": null,
-    "nascosti_nave": 32,
     "beta": 1.0,
     "lambda_passi": 1.0,
     "origini": [
@@ -39,7 +31,7 @@
     "learning_rate": 0.0001,
     "batch_size": 32,
     "grad_clip_norm": 5.0,
-    "epochs": 100,
+    "epochs": 60,
     "early_stop_patience": 6,
     "lr_patience": 3,
     "lr_min": 1e-05,
@@ -48,5 +40,16 @@
     "print_every": 1000,
     "seed": 42,
     "chunksize": 5000000
-  }
+  },
+  "riprese": [
+    {
+      "comando": "python training/solo_training_locale/train_in_locale.py --sequenze 300s --cartella 300s --epoche 100",
+      "codice": {
+        "commit": "b9dcc94",
+        "cartella": "training/solo_training_locale"
+      },
+      "data": "2026-11-10 03:07",
+      "epoche": 100
+    }
+  ]
 }

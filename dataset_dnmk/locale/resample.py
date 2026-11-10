@@ -122,7 +122,7 @@ def parser_opzioni():
     ap = argparse.ArgumentParser(
         description="STEP 3 MARCS: deriva le cadenze piu' grosse dai blocchi a 30s, per decimazione.")
     ap.add_argument("cadenze_vecchie", nargs="*", type=int, metavar="CADENZA",
-                    help="come --cadenze (forma vecchia: resample.py 60 120 300)")
+                    help="come --cadenze (forma posizionale: resample.py 60 120 300)")
     ap.add_argument("--cadenze", nargs="+", type=int, default=None,
                     help=f"cadenze da produrre in secondi (default {' '.join(map(str, INTERVALS))})")
     ap.add_argument("--base", type=int, default=BASE_SEC,
