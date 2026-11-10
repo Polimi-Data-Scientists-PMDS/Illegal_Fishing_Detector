@@ -111,7 +111,15 @@ python training/solo_training_locale/train_in_locale.py      # nuovo modello in 
 
 Il training costruisce le sequenze dai CSV, poi va fino a 100 epoche con stop anticipato. Il modello del repository ha richiesto circa 10 ore su un Mac con CPU.
 
-**5. Test:**
+**5. Visore** (il modello su tracce vere, in una pagina HTML):
+
+```bash
+python visore/crea_visore.py                                 # 20 tracce di validazione, circa 2 minuti
+```
+
+Esce `visore/visore_inferenza.html`, che si apre con un doppio clic (internet serve solo per la mappa). Per ogni traccia la pagina mostra i punti anomali, la previsione del modello a 2 ore da un punto a scelta accanto alla regola "va dritta", e le stesse tracce con un'anomalia inserita (salto, velocità falsa, giri lenti, virata di 90°). Dettagli in [documentazione.md](documentazione.md#74-visore).
+
+**6. Test:**
 
 ```bash
 python -m unittest discover -s test
@@ -131,6 +139,7 @@ training/
   checkpoints/300s/       il modello allenato: pesi, config.json, statistiche, tabella corrente, soglie
 inferenza/                inferenza_locale (punteggi, soglie, rilevamento), rileva_anomalie (da terminale)
 valutazione/              valuta_modello e risultati
+visore/                   crea_visore (script), modello_pagina (stampo), visore_inferenza (la pagina)
 test/                     test unitari e di integrazione
 documentazione.md         documentazione completa
 ```

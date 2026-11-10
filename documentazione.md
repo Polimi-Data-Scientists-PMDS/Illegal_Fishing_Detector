@@ -462,6 +462,36 @@ A 1 ora il modello è meglio della regola nel 66% delle finestre.
 
 Con lo stesso comando i numeri escono uguali: il seme di TensorFlow (`--seme-tf`, default 0) si fissa dopo aver caricato il modello, che si ricarica per ogni seme. Le sequenze dei blocchi si costruiscono la prima volta e restano in cache in `valutazione/risultati/cache` (fuori da git).
 
+### 7.4 Visore
+
+Una pagina HTML per guardare il modello all'opera su tracce vere, una per volta.
+
+```bash
+python visore/crea_visore.py                                 # il modello del repository, 20 tracce
+python visore/crea_visore.py --tracce 10
+python visore/crea_visore.py --modelli 300s 300s_nuovo       # due modelli a confronto (cartella[:pesi])
+```
+
+Lo script fa girare il modello una volta (circa 2 minuti con 20 tracce su un Mac con CPU) e scrive tutto dentro `visore/visore_inferenza.html`: si apre con un doppio clic, senza server; internet serve solo per la mappa (Leaflet e le tessere). La pagina è `visore/modello_pagina.html` con i dati al posto della riga `const D = __DATI__;`. Opzioni: `--tracce` (default 20), `--campioni` (campioni del latente e traiettorie estratte, default 16, almeno 6), `--seme` (scelta delle tracce e seme di TensorFlow, default 0: lo stesso comando dà la stessa pagina), `--out`.
+
+**Tracce.** Navi dei blocchi di validazione, mai viste in training, una per nave: il pezzo più lungo fra due buchi di più di un'ora, da 120 a 288 punti (da 10 a 24 ore), senza salti impossibili e con SOG mediana di almeno 1 nodo. 3 su 5 sono di navi veloci (SOG mediana ≥ 6 nodi), 2 su 5 di navi lente.
+
+**Cosa fa per ogni traccia e ogni modello.**
+
+- Rilevamento come `rileva_anomalie.py` (§6), con le soglie del modello (`soglie.json`).
+- Da un punto ogni 2 (ogni 10 minuti), con almeno 15 punti di storia: previsione delle 2 ore dopo (24 passi), con la traiettoria centrale e 6 delle traiettorie estratte (il ventaglio).
+- Errori a 30 minuti, 1 ora e 2 ore della traiettoria centrale e della regola "va dritta" (SOG e COG del punto di partenza), contro la posizione vera alla stessa ora.
+- Test: la stessa traccia con un'anomalia inserita a metà, con le funzioni di §7.1 (salto di 3 km, velocità +10 nodi, giri lenti, virata di 90°); la traccia continua per 3 ore dopo l'inizio dell'anomalia.
+
+**Nella pagina.**
+
+- In alto si scelgono traccia, modello e test; il cursore sotto la mappa (o le frecce ← →, o "Avvia") sposta il punto di partenza della previsione.
+- Mappa: i punti colorati secondo il rilevamento (normale, sospetto, anomalo con l'a contrario, estremo, fuori rotta, salto impossibile, buco nel segnale, ormeggiato, non giudicato); dal punto di partenza la strada vera nelle 2 ore dopo, la previsione del modello, il ventaglio e la regola "va dritta", con le posizioni a 30 minuti, 1 ora e 2 ore. Con un test, la strada vera senza anomalia è tratteggiata.
+- Pannello: dati della nave, conteggio dei punti anomali, esito del test (trovata o no, e dopo quanti minuti), errori dal punto di partenza e mediane su tutta la traccia.
+- Grafici: punteggio di ogni punto con la soglia della cella, punteggio a orizzonte con la sua soglia, errore a 1 ora di modello e regola.
+
+Con un test, i punti segnati subito prima dell'inserimento possono far parte dello stesso tratto anomalo: l'a contrario segna tutto il tratto con troppi sospetti, che può cominciare qualche punto prima. Il pannello li conta a parte dai punti anomali staccati.
+
 ---
 
 ## 8. Notebook Colab
@@ -495,6 +525,7 @@ python -m unittest discover -s test -p test_inferenza.py   # un file solo
 | `test_inferenza.py` | finestre e finestra scorrevole (uguali a quelle del training), a contrario, soglie, rilevamento, punteggio a orizzonte, soglie del modello, `rileva_anomalie.py` da terminale |
 | `test_pipeline_dati.py` | stesse funzioni fra pulizia e training, filtro dei salti, un giorno AIS finto pulito-unito-ricampionato, opzioni da terminale |
 | `test_notebook.py` | il notebook è quello generato, funzioni e costanti uguali agli script; con `tf_keras` le celle girano, un'epoca di training funziona e i pesi del repository danno gli stessi numeri nelle due direzioni |
+| `test_visore.py` | lo stampo della pagina ha il segnaposto dei dati; con il modello del repository e i CSV di validazione la pagina si crea con una traccia e i dati hanno la forma che la pagina si aspetta |
 
 `test/comuni.py` ha gli aiuti comuni: tracce finte, statistiche, tabella e modello con pesi a caso. I test sul modello del repository si saltano se i pesi non ci sono.
 
