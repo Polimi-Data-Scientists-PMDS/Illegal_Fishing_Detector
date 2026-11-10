@@ -5,7 +5,8 @@
     python visore/crea_visore.py --modelli 300s 300s_nuovo      # due modelli a confronto (cartella[:pesi])
 
 Lo script fa girare il modello una volta e scrive tutto dentro visore/visore_inferenza.html, che si apre con
-un doppio clic (internet serve solo per la mappa: Leaflet e le tessere). La pagina e' fatta da
+un doppio clic. Serve internet: Leaflet e le tessere della mappa arrivano da li', e senza Leaflet la pagina
+non parte. La pagina e' fatta da
 visore/modello_pagina.html, con i dati al posto del segnaposto della riga "const D = __DATI__;" (le previsioni
 in base64, interi a 16 bit, per tenere il file leggero).
 

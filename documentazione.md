@@ -472,7 +472,7 @@ python visore/crea_visore.py --tracce 10
 python visore/crea_visore.py --modelli 300s 300s_nuovo       # due modelli a confronto (cartella[:pesi])
 ```
 
-Lo script fa girare il modello una volta (circa 2 minuti con 20 tracce su un Mac con CPU) e scrive tutto dentro `visore/visore_inferenza.html`: si apre con un doppio clic, senza server; internet serve solo per la mappa (Leaflet e le tessere). La pagina è `visore/modello_pagina.html` con i dati al posto della riga `const D = __DATI__;`. Opzioni: `--tracce` (default 20), `--campioni` (campioni del latente e traiettorie estratte, default 16, almeno 6), `--seme` (scelta delle tracce e seme di TensorFlow, default 0: lo stesso comando dà la stessa pagina), `--out`.
+Lo script fa girare il modello una volta (circa 2 minuti con 20 tracce su un Mac con CPU) e scrive tutto dentro `visore/visore_inferenza.html`: si apre con un doppio clic, senza server. Serve internet: la libreria della mappa (Leaflet 1.9.4, da unpkg.com) e le tessere della mappa arrivano da lì, e senza Leaflet la pagina non parte (menù vuoti, niente mappa, pannello e grafici). La pagina è `visore/modello_pagina.html` con i dati al posto della riga `const D = __DATI__;`. Opzioni: `--tracce` (default 20), `--campioni` (campioni del latente e traiettorie estratte, default 16, almeno 6), `--seme` (scelta delle tracce e seme di TensorFlow, default 0: lo stesso comando dà la stessa pagina), `--out`.
 
 **Tracce.** Navi dei blocchi di validazione, mai viste in training, una per nave: il pezzo più lungo fra due buchi di più di un'ora, da 120 a 288 punti (da 10 a 24 ore), senza salti impossibili e con SOG mediana di almeno 1 nodo. 3 su 5 sono di navi veloci (SOG mediana ≥ 6 nodi), 2 su 5 di navi lente.
 
