@@ -552,13 +552,15 @@ def main():
                "rilevatore": {"quantile_estremo": QUANTILE_ESTREMO, "orizzonte_minuti": ORIZZONTE_MINUTI,
                               "sog_cancello": SOG_CANCELLO, "quantile_orizzonte": QUANTILE_ORIZZONTE,
                               "buco_s": BUCO_S, "sog_fermo": SOG_FERMO}}
+        altri = f"_{dati_dir.name}" if a.dati else ""        # punteggi da un'altra cartella
+        f = out_dir / f"rilevamento_per_tipo_{cartella}_{pesi}{altri}.json"
         if not a.solo_tabelle:
             ris["calcolo"] = {"campioni": a.campioni, "traiettorie": a.traiettorie, "seme_tf": a.seme_tf,
                               "secondi_per_seme": {str(s): round(t, 1) for s, t in tempi[(cartella, pesi)].items()}}
+        elif f.exists() and "calcolo" in json.loads(f.read_text()):    # rifacendo le tabelle si tiene com'e' stato calcolato
+            ris["calcolo"] = json.loads(f.read_text())["calcolo"]
         ris.update(tabelle(unisci_semi(lista)))
         stampa_tabelle(f"{cartella}:{pesi}", ris)
-        altri = f"_{dati_dir.name}" if a.dati else ""        # punteggi da un'altra cartella
-        f = out_dir / f"rilevamento_per_tipo_{cartella}_{pesi}{altri}.json"
         out_dir.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(ris, indent=1, ensure_ascii=False))
         print(f"-> {f}", flush=True)

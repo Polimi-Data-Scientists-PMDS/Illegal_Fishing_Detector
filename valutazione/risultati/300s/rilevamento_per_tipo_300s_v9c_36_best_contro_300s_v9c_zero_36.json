@@ -1,0 +1,271 @@
+{
+ "a": "300s_v9c_36_best",
+ "b": "300s_v9c_zero_36",
+ "semi": [
+  0,
+  1,
+  2,
+  3
+ ],
+ "tutte": {
+  "con_anomalia": 4000,
+  "normali_movimento": 7110,
+  "salto": {
+   "solo_a": 573,
+   "solo_b": 72,
+   "p": 8.08475439135205e-98
+  },
+  "velocita_incoerente": {
+   "solo_a": 15,
+   "solo_b": 99,
+   "p": 2.3557999012403864e-16
+  },
+  "giri_lenti": {
+   "solo_a": 149,
+   "solo_b": 147,
+   "p": 0.9536630542992728
+  },
+  "deviazione_90": {
+   "solo_a": 376,
+   "solo_b": 108,
+   "p": 9.369423736083432e-36
+  },
+  "falsi_movimento": {
+   "solo_a": 69,
+   "solo_b": 49,
+   "p": 0.07983431282819978
+  }
+ },
+ "sconosciuto": {
+  "con_anomalia": 10,
+  "normali_movimento": 35,
+  "salto": {
+   "solo_a": 3,
+   "solo_b": 0,
+   "p": 0.25
+  },
+  "velocita_incoerente": {
+   "solo_a": 0,
+   "solo_b": 0,
+   "p": 1.0
+  },
+  "giri_lenti": {
+   "solo_a": 0,
+   "solo_b": 0,
+   "p": 1.0
+  },
+  "deviazione_90": {
+   "solo_a": 1,
+   "solo_b": 0,
+   "p": 1.0
+  },
+  "falsi_movimento": {
+   "solo_a": 2,
+   "solo_b": 1,
+   "p": 1.0
+  }
+ },
+ "pesca": {
+  "con_anomalia": 638,
+  "normali_movimento": 1116,
+  "salto": {
+   "solo_a": 124,
+   "solo_b": 6,
+   "p": 9.200272392390487e-30
+  },
+  "velocita_incoerente": {
+   "solo_a": 1,
+   "solo_b": 13,
+   "p": 0.0018310546875
+  },
+  "giri_lenti": {
+   "solo_a": 12,
+   "solo_b": 31,
+   "p": 0.005401572654591291
+  },
+  "deviazione_90": {
+   "solo_a": 32,
+   "solo_b": 10,
+   "p": 0.0009406740282429382
+  },
+  "falsi_movimento": {
+   "solo_a": 8,
+   "solo_b": 3,
+   "p": 0.2265625
+  }
+ },
+ "merci": {
+  "con_anomalia": 1715,
+  "normali_movimento": 2717,
+  "salto": {
+   "solo_a": 199,
+   "solo_b": 18,
+   "p": 8.982014487001948e-40
+  },
+  "velocita_incoerente": {
+   "solo_a": 6,
+   "solo_b": 29,
+   "p": 0.0001168418675661087
+  },
+  "giri_lenti": {
+   "solo_a": 75,
+   "solo_b": 54,
+   "p": 0.07784940675335607
+  },
+  "deviazione_90": {
+   "solo_a": 148,
+   "solo_b": 46,
+   "p": 1.0829593965568366e-13
+  },
+  "falsi_movimento": {
+   "solo_a": 12,
+   "solo_b": 13,
+   "p": 1.0
+  }
+ },
+ "cisterna": {
+  "con_anomalia": 744,
+  "normali_movimento": 1099,
+  "salto": {
+   "solo_a": 77,
+   "solo_b": 8,
+   "p": 2.7675726722352094e-15
+  },
+  "velocita_incoerente": {
+   "solo_a": 0,
+   "solo_b": 8,
+   "p": 0.0078125
+  },
+  "giri_lenti": {
+   "solo_a": 35,
+   "solo_b": 29,
+   "p": 0.5323087760278421
+  },
+  "deviazione_90": {
+   "solo_a": 72,
+   "solo_b": 19,
+   "p": 1.9671283608760133e-08
+  },
+  "falsi_movimento": {
+   "solo_a": 5,
+   "solo_b": 5,
+   "p": 1.0
+  }
+ },
+ "passeggeri": {
+  "con_anomalia": 386,
+  "normali_movimento": 848,
+  "salto": {
+   "solo_a": 84,
+   "solo_b": 17,
+   "p": 7.851967234363161e-12
+  },
+  "velocita_incoerente": {
+   "solo_a": 5,
+   "solo_b": 23,
+   "p": 0.0009122341871261597
+  },
+  "giri_lenti": {
+   "solo_a": 12,
+   "solo_b": 13,
+   "p": 1.0
+  },
+  "deviazione_90": {
+   "solo_a": 49,
+   "solo_b": 12,
+   "p": 1.969878418086636e-06
+  },
+  "falsi_movimento": {
+   "solo_a": 15,
+   "solo_b": 11,
+   "p": 0.557197093963623
+  }
+ },
+ "diporto": {
+  "con_anomalia": 25,
+  "normali_movimento": 92,
+  "salto": {
+   "solo_a": 6,
+   "solo_b": 0,
+   "p": 0.03125
+  },
+  "velocita_incoerente": {
+   "solo_a": 0,
+   "solo_b": 1,
+   "p": 1.0
+  },
+  "giri_lenti": {
+   "solo_a": 1,
+   "solo_b": 3,
+   "p": 0.625
+  },
+  "deviazione_90": {
+   "solo_a": 1,
+   "solo_b": 0,
+   "p": 1.0
+  },
+  "falsi_movimento": {
+   "solo_a": 1,
+   "solo_b": 0,
+   "p": 1.0
+  }
+ },
+ "servizio": {
+  "con_anomalia": 330,
+  "normali_movimento": 827,
+  "salto": {
+   "solo_a": 50,
+   "solo_b": 14,
+   "p": 7.069487542545679e-06
+  },
+  "velocita_incoerente": {
+   "solo_a": 3,
+   "solo_b": 20,
+   "p": 0.00048828125
+  },
+  "giri_lenti": {
+   "solo_a": 7,
+   "solo_b": 8,
+   "p": 1.0
+  },
+  "deviazione_90": {
+   "solo_a": 54,
+   "solo_b": 20,
+   "p": 9.612986582365393e-05
+  },
+  "falsi_movimento": {
+   "solo_a": 15,
+   "solo_b": 12,
+   "p": 0.7011080384254456
+  }
+ },
+ "altro": {
+  "con_anomalia": 152,
+  "normali_movimento": 376,
+  "salto": {
+   "solo_a": 30,
+   "solo_b": 9,
+   "p": 0.0010650196345523
+  },
+  "velocita_incoerente": {
+   "solo_a": 0,
+   "solo_b": 5,
+   "p": 0.0625
+  },
+  "giri_lenti": {
+   "solo_a": 7,
+   "solo_b": 9,
+   "p": 0.803619384765625
+  },
+  "deviazione_90": {
+   "solo_a": 19,
+   "solo_b": 1,
+   "p": 4.00543212890625e-05
+  },
+  "falsi_movimento": {
+   "solo_a": 11,
+   "solo_b": 4,
+   "p": 0.11846923828125
+  }
+ }
+}
