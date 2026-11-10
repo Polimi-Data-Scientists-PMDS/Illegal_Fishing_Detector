@@ -514,7 +514,7 @@ def soglia_orizzonte(model, conf, stats, x, mask, traiettorie=ORIZZONTE_TRAIETTO
                      origine_min=PASSI_RISCALDAMENTO):
     """Soglia del punteggio a orizzonte da finestre NORMALI (x normalizzate, mask): tutte le origini da
     origine_min in poi, solo quelle con SOG >= sog_cancello all'origine (il cancello: le navi lente
-    girano e si fermano spesso e davano quasi tutti i falsi allarmi), quantile dei punteggi. Il dict
+    girano e si fermano spesso e darebbero quasi tutti i falsi allarmi), quantile dei punteggi. Il dict
     va in soglie["orizzonte"] (soglie_da_validazione) ed e' salvabile in JSON."""
     fo = list(conf["feature_order"])
     H = passi_orizzonte(conf, minuti)

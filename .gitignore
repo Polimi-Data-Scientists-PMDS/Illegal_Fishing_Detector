@@ -34,3 +34,6 @@ training/checkpoints/300s/weights/weights_epoch*.weights.h5
 
 # Valutazione: sequenze dei blocchi in cache (valuta_modello.py le ricostruisce)
 valutazione/risultati/cache/
+
+# copie del codice per i training lunghi (documentazione.md, problemi comuni)
+training/in_corso*/

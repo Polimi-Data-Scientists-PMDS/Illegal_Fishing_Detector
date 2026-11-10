@@ -52,8 +52,8 @@ a una valutazione con piu' semi.
 
 Uscita: valutazione/risultati/valutazione_<cartella>_<pesi>.json e le tabelle a schermo. Con --punteggi
 CARTELLA si salvano anche i punteggi di ogni seme (.npz). Le sequenze dei blocchi si costruiscono la prima
-volta (qualche minuto) e restano in cache in valutazione/risultati/cache (fuori da git). Tempo sul Mac: circa
-un minuto per seme piu' qualche minuto per gli errori.
+volta (qualche minuto) e restano in cache in valutazione/risultati/cache (fuori da git). Tempo sul Mac con
+CPU: qualche minuto per seme e qualche minuto per gli errori.
 """
 
 import argparse
