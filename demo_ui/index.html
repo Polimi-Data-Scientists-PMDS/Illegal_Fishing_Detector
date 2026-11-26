@@ -122,11 +122,15 @@
       <!-- GUIDED PRESENTATION STORY CARD -->
       <section class="story-card hidden" id="storyCard" aria-live="polite">
         <div class="story-head">
-          <span class="story-step" id="storyStep">Tappa 1 / 4</span>
+          <div class="story-head-left">
+            <span class="story-step" id="storyStep">Tappa 1 / 5</span>
+            <span class="live-badge hidden" id="storyLiveBadge"><span class="live-dot"></span>MARCS live</span>
+          </div>
           <button class="icon-close" id="storyClose" aria-label="Chiudi tour">✕</button>
         </div>
         <h3 id="storyTitle">Titolo tappa</h3>
         <p id="storyBody"></p>
+        <div class="story-actions hidden" id="storyActions"></div>
         <div class="story-footer">
           <button class="btn btn-sm" id="storyPrev">← Indietro</button>
           <div class="story-dots" id="storyDots"></div>
@@ -163,9 +167,11 @@
       <div class="playback-dock hidden" id="playbackDock">
         <div class="playback-top">
           <div class="playback-btns">
-            <button class="btn btn-sm btn-accent" id="playBtn" title="Avvia/Ferma playback (anche frecce ← →)">▶ Avvia</button>
+            <button class="btn btn-sm btn-accent" id="playBtn" title="Avvia/Ferma MARCS (Spazio o frecce ← →)">▶ Avvia MARCS</button>
             <button class="btn btn-sm btn-icon" id="prevPtBtn" title="Passo indietro (←)">‹</button>
             <button class="btn btn-sm btn-icon" id="nextPtBtn" title="Passo avanti (→)">›</button>
+            <button class="btn btn-sm speed-btn" id="speedBtn" title="Velocità riproduzione">1×</button>
+            <span class="live-badge hidden" id="dockLiveBadge"><span class="live-dot"></span>LIVE</span>
           </div>
           <div class="playback-meta" id="playbackMeta">Punto –</div>
           <div class="playback-opts">

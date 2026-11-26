@@ -139,6 +139,12 @@
   }
 
   // ---------- APPLICATION STATE ----------
+  const PLAY_SPEEDS = [
+    { label: "1×", ms: 240 },
+    { label: "2×", ms: 125 },
+    { label: "0.5×", ms: 460 },
+  ];
+
   const app = {
     originalBundle: null,
     bundle: null,
@@ -148,6 +154,8 @@
     test: "nessuna",
     oi: 0,
     playTimer: null,
+    playLoop: false,
+    speedIdx: 0,
     tourStep: -1,
     activeTab: "detail",
     layers: {
@@ -735,8 +743,14 @@
       const nSosp = countSt("s");
       const nBuchi = countSt("b");
 
+      const hasPred = Boolean(m.orig && m.orig.length);
       html += `
         <div class="block-title"><span>Analisi MARCS (${TEST_NAMES[app.test] || app.test})</span><span class="mono">${tr.ore} h · ${n} pt</span></div>
+        ${hasPred ? `
+        <div class="marcs-run-bar">
+          <span id="detailPlayLabel">${app.playTimer ? "MARCS in esecuzione sulla traccia…" : "Simulazione previsione VRNN & anomalie"}</span>
+          <button class="btn btn-sm btn-accent" id="detailPlayBtn">${app.playTimer ? "❚❚ Ferma MARCS" : "▶ Avvia MARCS"}</button>
+        </div>` : ""}
         <div class="metrics-grid">
           <div class="metric-cell"><div class="metric-k">Punti anomali</div><div class="metric-v" style="color:${nAnom ? "var(--warn)" : "var(--ok)"}">${nAnom} / ${n}</div></div>
           <div class="metric-cell"><div class="metric-k">Estremi / Fuori rotta / Salti</div><div class="metric-v">${countSt("e")} / ${countSt("f")} / ${countSt("x")}</div></div>
@@ -795,6 +809,10 @@
       focusBtn.addEventListener("click", () => {
         map.flyTo([det.detect_lat, det.detect_lon], 11.5, { duration: 0.7 });
       });
+    }
+    const detailPlayBtn = $("detailPlayBtn");
+    if (detailPlayBtn) {
+      detailPlayBtn.addEventListener("click", () => togglePlay());
     }
   }
 
@@ -1000,12 +1018,87 @@
   }
 
   // ---------- SELECTION & PLAYBACK ----------
+  function syncPlayUi() {
+    const running = Boolean(app.playTimer);
+    $("playBtn").textContent = running ? "❚❚ Ferma" : "▶ Avvia MARCS";
+    $("dockLiveBadge").classList.toggle("hidden", !running);
+    $("storyLiveBadge").classList.toggle("hidden", !(running && app.tourStep >= 0));
+    const detailBtn = $("detailPlayBtn");
+    if (detailBtn) detailBtn.textContent = running ? "❚❚ Ferma MARCS" : "▶ Avvia MARCS";
+    const detailLabel = $("detailPlayLabel");
+    if (detailLabel) detailLabel.textContent = running ? "MARCS in esecuzione sulla traccia…" : "Simulazione previsione VRNN & anomalie";
+    const tourPlayBtn = document.querySelector("#storyActions [data-role='tour-play']");
+    if (tourPlayBtn) {
+      tourPlayBtn.textContent = running ? "❚❚ Metti in pausa MARCS" : "▶ Avvia MARCS";
+      tourPlayBtn.classList.toggle("active", running);
+    }
+  }
+
   function stopPlay() {
     if (app.playTimer) {
       clearInterval(app.playTimer);
       app.playTimer = null;
     }
-    $("playBtn").textContent = "▶ Avvia";
+    app.playLoop = false;
+    syncPlayUi();
+  }
+
+  function startPlay({ loop = false, startIdx = null } = {}) {
+    const m = currentModelData();
+    if (!m || !m.orig || !m.orig.length) return;
+    if (app.playTimer) clearInterval(app.playTimer);
+    app.playLoop = loop;
+    if (startIdx != null) {
+      app.oi = Math.max(0, Math.min(startIdx, m.orig.length - 1));
+      renderPredictionOverlay(false);
+      renderDetailPane();
+      renderChartsPane();
+    } else if (app.oi >= m.orig.length - 1) {
+      app.oi = 0;
+    }
+    const tickMs = PLAY_SPEEDS[app.speedIdx].ms;
+    app.playTimer = setInterval(() => {
+      const curM = currentModelData();
+      if (!curM || !curM.orig || !curM.orig.length) return stopPlay();
+      if (app.oi >= curM.orig.length - 1) {
+        if (app.playLoop) {
+          const sc = currentScenario();
+          app.oi = sc && sc.i0 != null ? Math.max(0, curM.orig.findIndex((r) => r >= sc.i0 - 4)) : 0;
+        } else {
+          return stopPlay();
+        }
+      } else {
+        app.oi++;
+      }
+      renderPredictionOverlay(true);
+      renderDetailPane();
+      renderChartsPane();
+    }, tickMs);
+    syncPlayUi();
+  }
+
+  function togglePlay(opts = {}) {
+    if (app.playTimer) stopPlay();
+    else startPlay(opts);
+  }
+
+  function applyTestScenario(testName, { autoPlay = false, loop = false } = {}) {
+    stopPlay();
+    app.test = testName;
+    $("testSel").value = testName;
+    const sc = currentScenario();
+    const m = currentModelData();
+    let startIdx = 0;
+    if (sc && m && m.orig.length) {
+      startIdx = sc.i0 == null ? 0 : Math.max(0, m.orig.findIndex((r) => r >= sc.i0 - 4));
+      app.oi = startIdx;
+    }
+    renderActiveTrack(sc && sc.i0 != null);
+    renderDetailPane();
+    renderChartsPane();
+    if (autoPlay && m && m.orig.length) {
+      startPlay({ loop, startIdx });
+    }
   }
 
   function selectDetection(detectId, fly = true) {
@@ -1064,12 +1157,29 @@
     }
   }
 
-  // ---------- GUIDED 4-STEP DEMO TOUR (FOR DEC 2 PRESENTATION) ----------
+  // ---------- GUIDED 5-STEP DEMO TOUR (FOR DEC 2 PRESENTATION) ----------
+  function renderStoryActions(actions) {
+    const box = $("storyActions");
+    if (!actions || !actions.length) {
+      box.innerHTML = "";
+      box.classList.add("hidden");
+      return;
+    }
+    box.classList.remove("hidden");
+    box.innerHTML = actions
+      .map((a, i) => `<button class="story-action-btn ${a.active ? "active" : ""}" data-idx="${i}" ${a.role ? `data-role="${a.role}"` : ""}>${a.label}</button>`)
+      .join("");
+    box.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => actions[Number(btn.dataset.idx)].onClick(btn));
+    });
+  }
+
   const TOUR_STEPS = [
     {
       title: "1. Occhio radar Sentinel-1 & filtro infrastrutture",
-      body: "Il radar SAR vede le navi anche di notte e tra le nuvole, ma rileva anche pale eoliche e piattaforme offshore (rombi grigi). I compositi multi-mese + DBSCAN PostGIS rimuovono automaticamente le strutture fisse (1.750 nel test Danimarca): prova a spegnere/accendere il chip 'Infrastrutture' in alto!",
+      body: "Il radar SAR vede le navi anche di notte e tra le nuvole, ma rileva anche pale eoliche e piattaforme offshore (rombi grigi). I compositi multi-mese + DBSCAN PostGIS rimuovono automaticamente le strutture fisse (1.750 nel test Danimarca).",
       action: () => {
+        stopPlay();
         app.layers.infra = true;
         $("layInfra").checked = true;
         setFilter("all");
@@ -1078,37 +1188,58 @@
         renderActiveTrack(false);
         renderDetailPane();
         fitOverview();
+        renderStoryActions([
+          {
+            label: "✦ Nascondi / Mostra infrastrutture fisse",
+            active: true,
+            onClick: (btn) => {
+              app.layers.infra = !app.layers.infra;
+              $("layInfra").checked = app.layers.infra;
+              btn.classList.toggle("active", app.layers.infra);
+              btn.textContent = app.layers.infra ? "✦ Nascondi infrastrutture fisse" : "✦ Mostra infrastrutture fisse";
+              renderHeaderKpis();
+              renderBaseLayers();
+            },
+          },
+        ]);
       },
     },
     {
       title: "2. Smascherare le Dark Vessels (senza AIS)",
       body: "Abbinando i rilevamenti SAR ai messaggi AIS della Danish Maritime Authority, i bersagli rossi pulsanti non hanno alcuna nave AIS compatibile pur trovandosi in aree con alta copertura AIS. Sono le candidate 'dark vessels' ad alta priorità di triage.",
       action: () => {
+        stopPlay();
         app.layers.infra = false;
         $("layInfra").checked = false;
         setFilter("dark");
         const dark = app.bundle.rilevamenti.find((r) => r.stato === "senza_ais");
         if (dark) selectDetection(dark.detect_id, true);
+        switchTab("detail");
+        renderStoryActions([]);
       },
     },
     {
-      title: "3. Matching fisico con effetto Doppler SAR↔AIS",
-      body: "Una nave in movimento appare spostata lungo l'orbita del satellite Sentinel-1 (~70 s × velocità radiale). Il matching calcola una tolleranza adattiva (cerchio tratteggiato) e collega il punto SAR alla posizione AIS reale al passaggio.",
+      title: "3. Matching fisico SAR ↔ AIS (effetto Doppler)",
+      body: "Una nave veloce in movimento appare spostata lungo l'orbita del satellite Sentinel-1 (~70 s × velocità radiale). Il matching calcola una tolleranza adattiva (cerchio tratteggiato) e collega il punto SAR alla posizione AIS reale al passaggio.",
       action: () => {
+        stopPlay();
         app.layers.doppler = true;
         $("layDoppler").checked = true;
         setFilter("all");
-        const fast = app.bundle.rilevamenti.find((r) => r.stato === "abbinata" && (r.sog_nodi || 0) >= 8 && (r.anomalie_traccia || 0) === 0)
+        const fast = app.bundle.rilevamenti.find((r) => r.detect_id === "S1A_DK_009")
+          || app.bundle.rilevamenti.find((r) => r.stato === "abbinata" && (r.sog_nodi || 0) >= 8 && (r.anomalie_traccia || 0) === 0)
           || app.bundle.rilevamenti.find((r) => r.stato === "abbinata");
         if (fast) {
           selectDetection(fast.detect_id, false);
+          switchTab("detail");
           map.flyTo([fast.detect_lat, fast.detect_lon], 12, { duration: 0.8 });
         }
+        renderStoryActions([]);
       },
     },
     {
-      title: "4. Cervello comportamentale MARCS (VRNN)",
-      body: "Sulle navi abbinate entra in azione MARCS: confronta la rotta reale con la previsione VRNN (blu + ventaglio) e la baseline 'va dritta' (arancio). Ecco una nave reale con anomalie o un test iniettato ('Giri lenti'): premi ▶ Avvia o apri il tab 'Grafici MARCS'!",
+      title: "4. MARCS live su rotta reale (avvio automatico)",
+      body: "Sulle navi abbinate parte MARCS: il modello VRNN avanza automaticamente sulla traccia reale mostrando la previsione (blu + ventaglio) rispetto alla baseline 'va dritta' (arancio), sincronizzato con i punteggi ELBO e fuori-rotta nei grafici a destra.",
       action: () => {
         setFilter("anomaly");
         const anom = app.bundle.rilevamenti.find((r) => (r.anomalie_traccia || 0) > 10)
@@ -1116,7 +1247,57 @@
         if (anom) {
           selectDetection(anom.detect_id, true);
           switchTab("charts");
+          startPlay({ loop: true, startIdx: 0 });
         }
+        renderStoryActions([
+          {
+            label: "❚❚ Metti in pausa MARCS",
+            role: "tour-play",
+            active: true,
+            onClick: () => togglePlay({ loop: true }),
+          },
+          {
+            label: "↺ Riparti dall'inizio",
+            onClick: () => startPlay({ loop: true, startIdx: 0 }),
+          },
+        ]);
+        syncPlayUi();
+      },
+    },
+    {
+      title: "5. Stress-test MARCS: anomalia iniettata live",
+      body: "Su una rotta reale pulita iniettiamo un comportamento sospetto ('Giri lenti', raggio 500 m a 3 nodi). MARCS parte automaticamente da subito prima dell'anomalia: guarda la nave divergere dalla previsione blu e far scattare l'allarme in tempo reale!",
+      action: () => {
+        setFilter("all");
+        const clean = app.bundle.rilevamenti.find((r) => r.detect_id === "S1A_DK_009")
+          || app.bundle.rilevamenti.find((r) => r.track_index != null && app.bundle.marcs.tracce[r.track_index].scenari.giri_lenti);
+        if (clean) {
+          selectDetection(clean.detect_id, false);
+          switchTab("detail");
+          const tr = app.bundle.marcs.tracce[clean.track_index];
+          const hasGiri = tr && tr.scenari.giri_lenti;
+          if (hasGiri) {
+            applyTestScenario("giri_lenti", { autoPlay: true, loop: true });
+          } else {
+            startPlay({ loop: true, startIdx: 0 });
+          }
+        }
+        const switchTest = (t) => {
+          const tr = currentTrack();
+          if (tr && tr.scenari[t]) {
+            applyTestScenario(t, { autoPlay: true, loop: true });
+            document.querySelectorAll("#storyActions [data-role^='test-']").forEach((b) => {
+              b.classList.toggle("active", b.dataset.role === `test-${t}`);
+            });
+          }
+        };
+        renderStoryActions([
+          { label: "Giri lenti", role: "test-giri_lenti", active: true, onClick: () => switchTest("giri_lenti") },
+          { label: "Salto 3 km", role: "test-salto", onClick: () => switchTest("salto") },
+          { label: "Velocità +10 kn", role: "test-velocita_incoerente", onClick: () => switchTest("velocita_incoerente") },
+          { label: "❚❚ Metti in pausa MARCS", role: "tour-play", active: true, onClick: () => togglePlay({ loop: true }) },
+        ]);
+        syncPlayUi();
       },
     },
   ];
@@ -1132,11 +1313,14 @@
     $("storyNext").textContent = idx === TOUR_STEPS.length - 1 ? "Fine ✓" : "Avanti →";
     $("storyDots").innerHTML = TOUR_STEPS.map((_, i) => `<span class="story-dot ${i === idx ? "active" : ""}"></span>`).join("");
     step.action();
+    syncPlayUi();
   }
 
   function closeTour() {
+    stopPlay();
     app.tourStep = -1;
     $("storyCard").classList.add("hidden");
+    syncPlayUi();
   }
 
   function switchTab(name) {
@@ -1419,37 +1603,28 @@
       const m = currentModelData();
       if (m && app.oi < m.orig.length - 1) { app.oi++; renderPredictionOverlay(true); renderDetailPane(); renderChartsPane(); }
     });
-    $("playBtn").addEventListener("click", () => {
-      if (app.playTimer) return stopPlay();
-      $("playBtn").textContent = "❚❚ Ferma";
-      app.playTimer = setInterval(() => {
-        const m = currentModelData();
-        if (!m || app.oi >= m.orig.length - 1) return stopPlay();
-        app.oi++;
-        renderPredictionOverlay(true);
-        renderDetailPane();
-        renderChartsPane();
-      }, 240);
+    $("playBtn").addEventListener("click", () => togglePlay());
+    $("speedBtn").addEventListener("click", () => {
+      app.speedIdx = (app.speedIdx + 1) % PLAY_SPEEDS.length;
+      $("speedBtn").textContent = PLAY_SPEEDS[app.speedIdx].label;
+      if (app.playTimer) startPlay({ loop: app.playLoop });
     });
     $("fanChk").addEventListener("change", () => renderPredictionOverlay(false));
-    $("testSel").addEventListener("change", (e) => {
-      stopPlay();
-      app.test = e.target.value;
-      const sc = currentScenario();
-      const m = currentModelData();
-      if (sc && m && m.orig.length) {
-        app.oi = sc.i0 == null ? 0 : Math.max(0, m.orig.findIndex((r) => r >= sc.i0 - 2));
-      }
-      renderActiveTrack(sc && sc.i0 != null);
-      renderDetailPane();
-      renderChartsPane();
-    });
+    $("testSel").addEventListener("change", (e) => applyTestScenario(e.target.value));
 
     document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!$("importModal").classList.contains("hidden")) $("importModal").classList.add("hidden");
+        else if (app.tourStep >= 0) closeTour();
+        return;
+      }
       if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
       const m = currentModelData();
       if (!m || !m.orig || !m.orig.length) return;
-      if (e.key === "ArrowRight" && app.oi < m.orig.length - 1) {
+      if (e.code === "Space") {
+        e.preventDefault();
+        togglePlay({ loop: app.tourStep >= 0 });
+      } else if (e.key === "ArrowRight" && app.oi < m.orig.length - 1) {
         app.oi++; renderPredictionOverlay(true); renderDetailPane(); renderChartsPane();
       } else if (e.key === "ArrowLeft" && app.oi > 0) {
         app.oi--; renderPredictionOverlay(true); renderDetailPane(); renderChartsPane();
