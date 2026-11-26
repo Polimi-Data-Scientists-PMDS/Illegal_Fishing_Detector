@@ -10,7 +10,8 @@ sar/ → vista `vessels` (PostGIS) ──┐
 AIS DMA ─► prepara_ais.py ─────────┘
 ```
 
-Solo libreria standard di Python (3.10+).
+I passi 1-3 usano solo la libreria standard di Python (3.10+); il passo 4 usa MARCS e
+quindi l'ambiente del repository (TensorFlow, vedi il README principale).
 
 ## 1. AIS
 
@@ -62,6 +63,31 @@ Simula un passaggio del satellite su traffico AIS vero: ogni nave diventa un ril
 errore di posizione e spostamento Doppler, al 10% delle navi si toglie l'AIS e si aggiungono
 rilevamenti falsi. Misura quante navi vengono abbinate giuste, sbagliate o perse. È ottimistica
 (il SAR simulato vede tutte le navi), serve a verificare il software e a scegliere le soglie.
+
+## 4. Anomalie MARCS per i rilevamenti abbinati
+
+```bash
+venv_marcs/bin/python matching/anomalie_rilevamenti.py \
+    --abbinamenti matching/risultati/20250701/abbinamenti.csv \
+    --ais dataset_dnmk/ais_abbinamento/aisdk-2025-07-01.csv.gz \
+    --uscita matching/risultati/20250701
+```
+
+Per ogni rilevamento `abbinata` (`--stati abbinata ambigua` per includere gli ambigui) prende
+la traccia AIS della nave da 3 ore prima a 3 ore dopo il passaggio, la prepara come i dati del
+training (SOG 0-50 nodi, COG valida, decimazione a 30 s e poi a 300 s; i salti impossibili li
+segnala MARCS) e la passa al modello. Circa 5 secondi per traccia su CPU.
+
+Uscite: `tracce_300s.csv`, `anomalie_punti.csv` (MARCS punto per punto) e
+`anomalie_rilevamenti.csv`, cioè `abbinamenti.csv` con in più:
+
+| Colonna | Significato |
+|---|---|
+| `esito_marcs` | `valutata`, `non_valutata` (nave ormeggiata in tutta la traccia) o `traccia_corta` |
+| `anomalie_traccia`, `anomalie_vicino_passaggio` | punti anomali in tutta la traccia ed entro 1 h dal passaggio |
+| `fuori_rotta`, `salti_impossibili`, `buchi_segnale` | i tipi di anomalia di MARCS |
+| `punteggio_meno_soglia_min` | il punto più strano: punteggio meno soglia (negativo = sotto soglia) |
+| `buco_ais_al_passaggio_min` | minuti fra i due messaggi AIS a cavallo del passaggio del satellite |
 
 ## Test
 
