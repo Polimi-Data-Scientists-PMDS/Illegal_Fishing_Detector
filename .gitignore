@@ -37,3 +37,7 @@ valutazione/risultati/cache/
 
 # copie del codice per i training lunghi (documentazione.md, problemi comuni)
 training/in_corso*/
+
+# Abbinamento SAR-AIS: AIS preparati (si rigenerano con matching/prepara_ais.py) e risultati
+dataset_dnmk/ais_abbinamento/
+matching/risultati/
