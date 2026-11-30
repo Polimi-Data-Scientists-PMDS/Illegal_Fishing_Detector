@@ -8,9 +8,13 @@ Modalita' d'uso (dalla radice del repository):
     python demo_ui/prepara_dati_demo.py \
         --abbinamenti matching/risultati/20250701/anomalie_rilevamenti.csv \
         --anomalie-punti matching/risultati/20250701/anomalie_punti.csv \
+        --previsioni matching/risultati/20250701/previsioni_marcs.json \
         --infrastrutture sar_export/stable_infrastructure.csv \
-        --visore visore/visore_inferenza.html \
         --out demo_ui/data/demo_bundle.json
+
+   --previsioni (da matching/previsioni_rilevamenti.py) porta le previsioni VRNN vere sulle
+   tracce dei rilevamenti abbinati: con questo file le tracce di validazione del visore non
+   servono e non vengono incluse.
 
 2) Modalita' demo pre-presentazione (usa le 20 tracce reali MARCS gia' nel repo + scena SAR
    realistica in acque danesi con effetto Doppler, dark vessels e parchi eolici/piattaforme):
@@ -485,9 +489,18 @@ def costruisci_da_reali(
     anomalie_punti_path: Path | None,
     infra_path: Path | None,
     visore_path: Path | None,
+    previsioni_path: Path | None = None,
 ) -> dict:
     """Costruisce il bundle dai CSV reali di Pietro (`matching/`) e Tito (`sar/`)."""
-    visore = estrai_visore(visore_path) if visore_path and visore_path.exists() else {
+    previsioni = {}
+    if previsioni_path:
+        with apri_testo(previsioni_path) as f:
+            prev = json.load(f)
+        previsioni = {str(t.pop("detect_id")): t for t in prev.pop("tracce")}
+        visore = {**prev, "tracce": []}
+    else:
+        visore = estrai_visore(visore_path) if visore_path and visore_path.exists() else None
+    visore = visore or {
         "modelli": ["300s"],
         "pesi": {"300s": "best"},
         "test": ["nessuna"],
@@ -521,7 +534,10 @@ def costruisci_da_reali(
 
             track_idx = None
             ais_lat, ais_lon, ais_pi = None, None, None
-            if det_id in tracce_extra:
+            if det_id in previsioni:
+                track_idx = len(tracce)
+                tracce.append(previsioni[det_id])
+            elif det_id in tracce_extra:
                 track_idx = len(tracce)
                 tracce.append(tracce_extra[det_id])
             elif mmsi and mmsi in mmsi_to_visore_idx:
@@ -613,6 +629,7 @@ def main(argv=None):
     ap.add_argument("--demo-da-visore", type=Path, help="Costruisce il bundle demo da visore/visore_inferenza.html")
     ap.add_argument("--abbinamenti", type=Path, help="abbinamenti.csv o anomalie_rilevamenti.csv di matching/")
     ap.add_argument("--anomalie-punti", type=Path, help="anomalie_punti.csv di matching/anomalie_rilevamenti.py")
+    ap.add_argument("--previsioni", type=Path, help="previsioni_marcs.json di matching/previsioni_rilevamenti.py")
     ap.add_argument("--infrastrutture", type=Path, help="Export CSV di stable_infrastructure da PostGIS")
     ap.add_argument("--visore", type=Path, help="Opzionale: visore_inferenza.html per arricchire tracce/previsioni")
     ap.add_argument("--seme", type=int, default=42)
@@ -620,7 +637,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     if args.abbinamenti:
-        bundle = costruisci_da_reali(args.abbinamenti, args.anomalie_punti, args.infrastrutture, args.visore)
+        bundle = costruisci_da_reali(args.abbinamenti, args.anomalie_punti, args.infrastrutture, args.visore,
+                                     args.previsioni)
     elif args.demo_da_visore:
         visore = estrai_visore(args.demo_da_visore)
         bundle = costruisci_demo_da_visore(visore, seed=args.seme)

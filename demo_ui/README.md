@@ -29,10 +29,11 @@ Poi genera il bundle definitivo per la demo:
 python demo_ui/prepara_dati_demo.py \
     --abbinamenti matching/risultati/20250701/anomalie_rilevamenti.csv \
     --anomalie-punti matching/risultati/20250701/anomalie_punti.csv \
+    --previsioni matching/risultati/20250701/previsioni_marcs.json \
     --infrastrutture stable_infrastructure.csv \
-    --visore visore/visore_inferenza.html \
     --out demo_ui/data/demo_bundle.json
 ```
+`previsioni_marcs.json` si crea con `matching/previsioni_rilevamenti.py` (vedi `matching/README.md`, punto 5): porta le previsioni VRNN vere sulle navi abbinate, così la riproduzione MARCS e le anomalie di prova del tour funzionano sui dati reali.
 
 ## Anteprima in locale
 ```bash

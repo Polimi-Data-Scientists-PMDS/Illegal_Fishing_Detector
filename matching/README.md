@@ -89,6 +89,31 @@ Uscite: `tracce_300s.csv`, `anomalie_punti.csv` (MARCS punto per punto) e
 | `punteggio_meno_soglia_min` | il punto più strano: punteggio meno soglia (negativo = sotto soglia) |
 | `buco_ais_al_passaggio_min` | minuti fra i due messaggi AIS a cavallo del passaggio del satellite |
 
+## 5. Previsioni MARCS per la demo
+
+```bash
+venv_marcs/bin/python matching/previsioni_rilevamenti.py \
+    --tracce matching/risultati/20250701/tracce_300s.csv \
+    --uscita matching/risultati/20250701/previsioni_marcs.json
+```
+
+Le stesse tracce del punto 4 passano nel modello come nel visore (`visore/crea_visore.py`): da un
+punto ogni 2 la previsione delle 2 ore dopo (traiettoria centrale, 6 traiettorie del ventaglio,
+errori a 30 min / 1 h / 2 h contro la regola "va dritta"). Sulle 10 tracce più lunghe di navi in
+moto (`--test N` per cambiarle) aggiunge le anomalie di prova del visore: salto di 3 km, velocità
+falsa, giri lenti, virata di 90 gradi. Circa 5 secondi per traccia su CPU.
+
+L'uscita è nel formato del visore, con `detect_id` in ogni traccia. La demo la usa così:
+
+```bash
+python demo_ui/prepara_dati_demo.py \
+    --abbinamenti matching/risultati/20250701/anomalie_rilevamenti.csv \
+    --anomalie-punti matching/risultati/20250701/anomalie_punti.csv \
+    --previsioni matching/risultati/20250701/previsioni_marcs.json \
+    --infrastrutture stable_infrastructure.csv \
+    --out demo_ui/data/demo_bundle.json
+```
+
 ## Test
 
 ```bash
