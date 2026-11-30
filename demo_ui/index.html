@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="it" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PMDS · Illegal Fishing Detector — SAR × AIS × MARCS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- TOP COMMAND BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+          <circle cx="14" cy="14" r="11" stroke="currentColor" stroke-width="1.6" stroke-opacity="0.35"/>
+          <circle cx="14" cy="14" r="6.5" stroke="currentColor" stroke-width="1.4" stroke-opacity="0.6"/>
+          <path d="M14 14L22.5 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="14" cy="14" r="2.2" fill="currentColor"/>
+          <circle cx="19.5" cy="17.5" r="2.2" fill="#f43f5e"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>PMDS · Illegal Fishing Detector</h1>
+        <span class="mode-pill" id="modePill">Caricamento dati…</span>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE PIPELINE FUNNEL KPIS -->
+    <nav class="kpi-strip" aria-label="Filtri pipeline SAR e MARCS">
+      <button class="kpi-chip kpi-infra active" id="kpiInfra" title="Mostra/nascondi infrastrutture fisse filtrate da SAR">
+        <span class="kpi-dot dot-infra"></span>
+        <span class="kpi-label">Infrastrutture</span>
+        <strong class="kpi-val" id="valInfra">–</strong>
+      </button>
+      <span class="kpi-arrow" aria-hidden="true">→</span>
+      <button class="kpi-chip" id="kpiAll" data-filter="all" title="Mostra tutte le navi rilevate dal SAR">
+        <span class="kpi-label">Navi SAR</span>
+        <strong class="kpi-val" id="valVessels">–</strong>
+      </button>
+      <button class="kpi-chip" id="kpiMatched" data-filter="matched" title="Rilevamenti SAR abbinati a una nave AIS">
+        <span class="kpi-dot dot-ok"></span>
+        <span class="kpi-label">Abbinate AIS</span>
+        <strong class="kpi-val" id="valMatched">–</strong>
+      </button>
+      <button class="kpi-chip kpi-dark" id="kpiDark" data-filter="dark" title="Candidate Dark Vessels: viste dal SAR senza AIS compatibile">
+        <span class="kpi-dot dot-dark"></span>
+        <span class="kpi-label">Dark Vessels</span>
+        <strong class="kpi-val" id="valDark">–</strong>
+      </button>
+      <button class="kpi-chip kpi-anom" id="kpiAnom" data-filter="anomaly" title="Navi abbinate con anomalie comportamentali MARCS">
+        <span class="kpi-dot dot-anom"></span>
+        <span class="kpi-label">Anomalie MARCS</span>
+        <strong class="kpi-val" id="valAnom">–</strong>
+      </button>
+    </nav>
+
+    <!-- ACTION CONTROLS -->
+    <div class="top-actions">
+      <button class="btn btn-accent" id="tourBtn" title="Avvia percorso guidato in 4 tappe per la presentazione">
+        <span>▶</span> Tour Demo
+      </button>
+      <button class="btn" id="importBtn" title="Carica i CSV reali di matching/ e PostGIS direttamente dal browser">
+        <span>↑</span> Carica CSV
+      </button>
+      <select class="basemap-select" id="basemapSel" aria-label="Sfondo mappa">
+        <option value="dark">Mappa scura</option>
+        <option value="light">Mappa chiara</option>
+        <option value="sat">Satellite Esri</option>
+      </select>
+      <button class="btn btn-icon" id="themeBtn" title="Cambia tema scuro/chiaro (utile per proiettori luminosi)" aria-label="Cambia tema">
+        ☀
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN 3-COLUMN WORKSPACE -->
+  <div class="workspace">
+    <!-- LEFT TRIAGE SIDEBAR -->
+    <aside class="sidebar-left" id="sidebarLeft">
+      <div class="panel-section layers-box">
+        <div class="section-head">
+          <h2>Layer Mappa</h2>
+          <button class="link-btn" id="resetViewBtn">Vista Danimarca</button>
+        </div>
+        <div class="layer-grid">
+          <label class="toggle-pill"><input type="checkbox" id="layInfra" checked><span>Infrastrutture SAR</span></label>
+          <label class="toggle-pill"><input type="checkbox" id="layDoppler" checked><span>Vettori Doppler</span></label>
+          <label class="toggle-pill"><input type="checkbox" id="layBgTracks" checked><span>Tracce AIS sfondo</span></label>
+          <label class="toggle-pill"><input type="checkbox" id="laySeamarks"><span>OpenSeaMap</span></label>
+        </div>
+      </div>
+
+      <div class="panel-section triage-controls">
+        <div class="section-head">
+          <h2>Coda Triage</h2>
+          <span class="count-badge" id="listCount">0</span>
+        </div>
+        <input type="search" id="searchInput" class="search-input" placeholder="Cerca MMSI, detect_id, bandiera…">
+        <div class="filter-pills" id="filterPills">
+          <button class="pill active" data-filter="all">Tutti</button>
+          <button class="pill" data-filter="dark">Dark</button>
+          <button class="pill" data-filter="anomaly">Anomalie</button>
+          <button class="pill" data-filter="ambiguous">Ambigue</button>
+          <button class="pill" data-filter="slow">Lente</button>
+        </div>
+      </div>
+
+      <div class="triage-list" id="triageList" role="listbox" aria-label="Elenco rilevamenti prioritizzati"></div>
+    </aside>
+
+    <!-- CENTER INTERACTIVE MAP -->
+    <main class="map-stage">
+      <div id="map"></div>
+
+      <!-- GUIDED PRESENTATION STORY CARD -->
+      <section class="story-card hidden" id="storyCard" aria-live="polite">
+        <div class="story-head">
+          <div class="story-head-left">
+            <span class="story-step" id="storyStep">Tappa 1 / 5</span>
+            <span class="live-badge hidden" id="storyLiveBadge"><span class="live-dot"></span>MARCS live</span>
+          </div>
+          <button class="icon-close" id="storyClose" aria-label="Chiudi tour">✕</button>
+        </div>
+        <h3 id="storyTitle">Titolo tappa</h3>
+        <p id="storyBody"></p>
+        <div class="story-actions hidden" id="storyActions"></div>
+        <div class="story-footer">
+          <button class="btn btn-sm" id="storyPrev">← Indietro</button>
+          <div class="story-dots" id="storyDots"></div>
+          <button class="btn btn-sm btn-accent" id="storyNext">Avanti →</button>
+        </div>
+      </section>
+
+      <!-- FLOATING COMPACT LEGEND -->
+      <div class="map-legend" id="mapLegend">
+        <button class="legend-toggle" id="legendToggle">Legenda ▾</button>
+        <div class="legend-body hidden" id="legendBody">
+          <div class="legend-group">
+            <div class="legend-title">Rilevamenti SAR & Matching</div>
+            <div><span class="swatch sw-infra"></span>Infrastruttura fissa (filtrata)</div>
+            <div><span class="swatch sw-dark"></span>Dark Vessel (<code>senza_ais</code>)</div>
+            <div><span class="swatch sw-anom"></span>Abbinata con anomalia MARCS</div>
+            <div><span class="swatch sw-ok"></span>Abbinata AIS normale</div>
+            <div><span class="swatch sw-amb"></span>Abbinamento ambiguo</div>
+            <div><span class="swatch sw-cont"></span>Contesa (possibile eco SAR)</div>
+            <div><span class="swatch-line sw-doppler"></span>Spostamento Doppler SAR↔AIS</div>
+          </div>
+          <div class="legend-group">
+            <div class="legend-title">Tracce & Previsioni MARCS</div>
+            <div><span class="swatch-line sw-true"></span>Strada vera (2 h dopo)</div>
+            <div><span class="swatch-line sw-model"></span>Previsione VRNN (centrale)</div>
+            <div><span class="swatch-line sw-fan"></span>Ventaglio traiettorie possibili</div>
+            <div><span class="swatch-line sw-rule"></span>Regola "va dritta" (SOG/COG)</div>
+            <div class="legend-states" id="legendStates"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FLOATING PLAYBACK DOCK (ACTIVE WHEN MATCHED MARCS TRACK IS SELECTED) -->
+      <div class="playback-dock hidden" id="playbackDock">
+        <div class="playback-top">
+          <div class="playback-btns">
+            <button class="btn btn-sm btn-accent" id="playBtn" title="Avvia/Ferma MARCS (Spazio o frecce ← →)">▶ Avvia MARCS</button>
+            <button class="btn btn-sm btn-icon" id="prevPtBtn" title="Passo indietro (←)">‹</button>
+            <button class="btn btn-sm btn-icon" id="nextPtBtn" title="Passo avanti (→)">›</button>
+            <button class="btn btn-sm speed-btn" id="speedBtn" title="Velocità riproduzione">1×</button>
+            <span class="live-badge hidden" id="dockLiveBadge"><span class="live-dot"></span>LIVE</span>
+          </div>
+          <div class="playback-meta" id="playbackMeta">Punto –</div>
+          <div class="playback-opts">
+            <label class="inline-opt" id="testWrap">
+              <span>Test:</span>
+              <select id="testSel"></select>
+            </label>
+            <label class="inline-opt"><input type="checkbox" id="fanChk" checked><span>Ventaglio</span></label>
+            <label class="inline-opt"><input type="checkbox" id="followChk"><span>Segui</span></label>
+          </div>
+        </div>
+        <input type="range" id="timeSlider" min="0" max="0" value="0" aria-label="Cursore temporale previsione MARCS">
+      </div>
+    </main>
+
+    <!-- RIGHT INSPECTOR PANEL -->
+    <aside class="sidebar-right" id="sidebarRight">
+      <div class="inspector-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="detail" role="tab">Dettaglio</button>
+        <button class="tab-btn" data-tab="charts" role="tab">Grafici MARCS</button>
+        <button class="tab-btn" data-tab="benchmark" role="tab">Benchmark</button>
+      </div>
+
+      <div class="tab-pane active" id="tabDetail"></div>
+      <div class="tab-pane" id="tabCharts">
+        <div class="charts-empty hidden" id="chartsEmpty">
+          Seleziona una nave <strong>abbinata all'AIS</strong> per ispezionare i grafici ELBO, punteggio a orizzonte ed errore di previsione di MARCS.
+        </div>
+        <div id="chartsWrap">
+          <div class="chart-card">
+            <div class="chart-head">
+              <h3>Punteggio ELBO punto per punto</h3>
+              <span class="chart-sub">Sotto la soglia rossa → punto sospetto (clic per saltare)</span>
+            </div>
+            <svg class="chart-svg" id="svgPunt" height="165"></svg>
+          </div>
+          <div class="chart-card">
+            <div class="chart-head">
+              <h3>Punteggio a orizzonte (30 min)</h3>
+              <span class="chart-sub" id="orizzSub">Distanza normalizzata rispetto alla previsione 30 min prima</span>
+            </div>
+            <svg class="chart-svg" id="svgOrizz" height="130"></svg>
+          </div>
+          <div class="chart-card">
+            <div class="chart-head">
+              <h3>Errore previsione a 1 ora</h3>
+              <span class="chart-sub">MARCS VRNN (blu) vs regola "va dritta" (arancio)</span>
+            </div>
+            <svg class="chart-svg" id="svgErr" height="135"></svg>
+          </div>
+        </div>
+      </div>
+      <div class="tab-pane" id="tabBenchmark"></div>
+    </aside>
+  </div>
+
+  <!-- CLIENT-SIDE CSV IMPORT MODAL -->
+  <div class="modal-backdrop hidden" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="importTitle">Carica CSV reali (Oracle SAR + matching/ + MARCS)</h2>
+        <button class="icon-close" id="importClose" aria-label="Chiudi">✕</button>
+      </div>
+      <p class="modal-desc">
+        Tutto gira <strong>localmente nel browser</strong> senza server. Trascina o seleziona gli export prodotti da
+        <code>matching/abbina.py</code>, <code>matching/anomalie_rilevamenti.py</code> e <code>sar/</code> (PostGIS).
+      </p>
+      <div class="file-inputs">
+        <label class="file-drop">
+          <span class="file-label">1. Abbinamenti SAR-AIS (obbligatorio)</span>
+          <span class="file-hint"><code>abbinamenti.csv</code> oppure <code>anomalie_rilevamenti.csv</code></span>
+          <input type="file" id="fileAbbinamenti" accept=".csv,.txt">
+        </label>
+        <label class="file-drop">
+          <span class="file-label">2. Tracce MARCS punto per punto (opzionale)</span>
+          <span class="file-hint"><code>anomalie_punti.csv</code> da <code>anomalie_rilevamenti.py</code></span>
+          <input type="file" id="filePunti" accept=".csv,.txt">
+        </label>
+        <label class="file-drop">
+          <span class="file-label">3. Infrastrutture fisse PostGIS (opzionale)</span>
+          <span class="file-hint">Export CSV di <code>stable_infrastructure</code> (<code>lat, lon, n_windows</code> o <code>geom</code> WKT)</span>
+          <input type="file" id="fileInfra" accept=".csv,.txt">
+        </label>
+      </div>
+      <div class="modal-status" id="importStatus"></div>
+      <div class="modal-actions">
+        <button class="btn" id="restoreDemoBtn">Ripristina Scena Demo</button>
+        <button class="btn" id="exportJsonBtn" title="Salva il dataset attuale come demo_bundle.json pronto per Cloudflare Pages">↓ Esporta JSON</button>
+        <button class="btn btn-accent" id="applyImportBtn">Applica dati alla mappa</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Optional offline fallback bundle (generated alongside demo_bundle.json by prepara_dati_demo.py) -->
+  <script src="data/demo_bundle.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
