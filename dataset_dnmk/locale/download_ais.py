@@ -23,7 +23,8 @@ import urllib.request
 from datetime import date, timedelta
 
 # ── Periodi da scaricare ──────────────────────────────────────────────────────
-# 2025 disponibile solo fino al 26 feb — i periodi successivi usano 2024
+# Fino al 26/02/2025 i file stanno in una cartella per anno (/2025/aisdk-...zip),
+# dal 27/02/2025 nella radice del sito (/aisdk-...zip): vedi url_giorno
 PERIODS = [
     ("2025-01-13", "2025-01-22"),   # Inverno: pesca profonda, rotte corte
     ("2024-03-20", "2024-03-31"),   # Fermo biologico merluzzo, cambio zone
@@ -38,7 +39,16 @@ BASE_URL  = "http://aisdata.ais.dk"
 # Cartella del repository (percorsi relativi: niente iCloud / Desktop)
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 RAW_DIR   = os.path.join(REPO_DIR, "dataset_dnmk", "dataset_completo")
+ULTIMO_GIORNO_PER_ANNO = date(2025, 2, 26)
 # ─────────────────────────────────────────────────────────────────────────────
+
+
+def url_giorno(d: date) -> str:
+    """URL del file DMA di un giorno: cartella per anno fino al 26/02/2025, poi radice."""
+    filename = f"aisdk-{d.strftime('%Y-%m-%d')}.zip"
+    if d <= ULTIMO_GIORNO_PER_ANNO:
+        return f"{BASE_URL}/{d.strftime('%Y')}/{filename}"
+    return f"{BASE_URL}/{filename}"
 
 
 def daterange(start, end):
@@ -50,8 +60,7 @@ def daterange(start, end):
 
 def download_day(d: date, raw_dir=RAW_DIR):
     filename = f"aisdk-{d.strftime('%Y-%m-%d')}.zip"
-    year     = d.strftime("%Y")
-    url      = f"{BASE_URL}/{year}/{filename}"
+    url      = url_giorno(d)
     zip_path = os.path.join(raw_dir, filename)
     csv_name = filename.replace(".zip", ".csv")
     csv_path = os.path.join(raw_dir, csv_name)
