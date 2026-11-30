@@ -66,6 +66,14 @@
     return MID_FLAGS[s.slice(0, 3)] || `🌐 MID ${s.slice(0, 3)}`;
   }
 
+  // Real Sentinel-1 ids are "<product>;<lon>;<lat>" (~90 chars): show scene time + position instead.
+  function shortLabel(det) {
+    const id = String(det.detect_id || "");
+    if (id.length <= 24) return id;
+    const t = String(det.tempo_scena || "").match(/T(\d{2}:\d{2})/);
+    return `${t ? `${t[1]} · ` : ""}${det.detect_lat.toFixed(3)}°N ${det.detect_lon.toFixed(3)}°E`;
+  }
+
   function kmFmt(m) {
     if (m == null || !Number.isFinite(m)) return "–";
     return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
@@ -282,8 +290,9 @@
     const nDark = rels.filter((r) => r.stato === "senza_ais").length;
     const nAnom = rels.filter((r) => (r.anomalie_traccia || 0) > 0).length;
 
+    const day = (rels.find((r) => r.tempo_scena) || {}).tempo_scena;
     $("modePill").textContent = b.meta.modalita === "reale"
-      ? `Dati reali · ${b.meta.titolo}`
+      ? `Dati reali · Danimarca${day ? ` · ${String(day).slice(0, 10)}` : ""}`
       : "Scena Demo SAR + 20 Tracce MARCS Reali";
     $("valInfra").textContent = nInfra;
     $("valVessels").textContent = rels.length;
@@ -392,7 +401,7 @@
         });
         L.marker([det.detect_lat, det.detect_lon], { icon })
           .bindTooltip(
-            `<b>⚠ Dark Vessel (${det.detect_id})</b><br>Nessun AIS compatibile<br>Navi AIS entro 20 km: <b>${det.navi_ais_vicine}</b>`
+            `<b>⚠ Dark Vessel (${shortLabel(det)})</b><br>Nessun AIS compatibile<br>Navi AIS entro 20 km: <b>${det.navi_ais_vicine}</b>`
           )
           .on("click", () => selectDetection(det.detect_id, true))
           .addTo(gSar);
@@ -410,7 +419,7 @@
           fillOpacity: 0.95,
         })
           .bindTooltip(
-            `<b>${det.detect_id}</b> · ${det.stato.toUpperCase()}` +
+            `<b>${shortLabel(det)}</b> · ${det.stato.toUpperCase()}` +
             (det.mmsi ? `<br>MMSI ${det.mmsi} (${flagFromMmsi(det.mmsi)})` : "") +
             (det.anomalie_traccia ? `<br><b style="color:#f59e0b">${det.anomalie_traccia} punti anomali MARCS</b>` : "")
           )
@@ -630,7 +639,12 @@
     $("listCount").textContent = items.length;
     const container = $("triageList");
     if (!items.length) {
-      container.innerHTML = `<div class="charts-empty">Nessun rilevamento corrisponde ai filtri attuali.</div>`;
+      container.innerHTML = `<div class="charts-empty">Nessun rilevamento corrisponde ai filtri attuali.<br><button class="btn btn-sm" id="clearFiltersBtn" style="margin-top:10px">Azzera filtri</button></div>`;
+      $("clearFiltersBtn").addEventListener("click", () => {
+        app.search = "";
+        $("searchInput").value = "";
+        setFilter("all");
+      });
       return;
     }
 
@@ -656,7 +670,7 @@
           : det.nota_zona || `Scena ${det.scene_id}`;
 
       return `<button class="triage-card ${sel} ${isDark ? "is-dark" : ""}" data-id="${det.detect_id}" role="option" aria-selected="${!!sel}">
-        <div class="tc-top"><span class="tc-id">${det.detect_id}</span>${badge}</div>
+        <div class="tc-top"><span class="tc-id" title="${det.detect_id}">${shortLabel(det)}</span>${badge}</div>
         <div class="tc-sub">${sub}</div>
         <div class="tc-meta">${meta}</div>
       </button>`;
@@ -710,7 +724,7 @@
     let html = `
       <div class="detail-header">
         <div>
-          <h3 class="detail-title mono">${det.detect_id}</h3>
+          <h3 class="detail-title mono" title="${det.detect_id}">${shortLabel(det)}</h3>
           <div class="detail-sub">${det.mmsi ? `MMSI ${det.mmsi} · ${flagFromMmsi(det.mmsi)}` : det.nota_zona || "Nessun MMSI associato"}</div>
         </div>
         ${badge}
@@ -960,12 +974,20 @@
     } else {
       $("svgErr").style.display = "none";
     }
+    const errSub = $("svgErr").parentElement.querySelector(".chart-sub");
+    errSub.textContent = $("svgErr").style.display === "none"
+      ? "Non disponibile: per questa traccia non sono salvate previsioni VRNN."
+      : 'MARCS VRNN (blu) vs regola "va dritta" (arancio)';
   }
 
   // ---------- RENDER BENCHMARK & PIPELINE TAB ----------
   function renderBenchmarkPane() {
     const bm = app.bundle.benchmark;
-    const sar = bm.sar_benchmark_20250701;
+    const sar = bm && bm.sar_benchmark_20250701;
+    if (!bm || !sar || !bm.prese) {
+      $("tabBenchmark").innerHTML = `<div class="charts-empty">Questo dataset non contiene le metriche di benchmark.</div>`;
+      return;
+    }
     const rows = [
       ["Velocità dichiarata (+10 nodi)", bm.prese.velocita_incoerente],
       ["Salto di posizione (3 km)", bm.prese.salto],
@@ -1174,6 +1196,17 @@
     });
   }
 
+  function hasPrediction(det) {
+    if (!det || det.track_index == null) return false;
+    const tr = app.bundle.marcs.tracce[det.track_index];
+    const sc = tr && tr.scenari.nessuna;
+    return Boolean(sc && Object.values(sc.modelli).some((m) => m.orig && m.orig.length));
+  }
+  function tourNotice(text) {
+    $("storyActions").classList.remove("hidden");
+    $("storyActions").innerHTML = `<div class="test-banner miss" style="margin-top:0"><b>Nota:</b> ${text}</div>`;
+  }
+
   const TOUR_STEPS = [
     {
       title: "1. Occhio radar Sentinel-1 & filtro infrastrutture",
@@ -1242,8 +1275,16 @@
       body: "Sulle navi abbinate parte MARCS: il modello VRNN avanza automaticamente sulla traccia reale mostrando la previsione (blu + ventaglio) rispetto alla baseline 'va dritta' (arancio), sincronizzato con i punteggi ELBO e fuori-rotta nei grafici a destra.",
       action: () => {
         setFilter("anomaly");
-        const anom = app.bundle.rilevamenti.find((r) => (r.anomalie_traccia || 0) > 10)
-          || app.bundle.rilevamenti.find((r) => r.track_index != null);
+        const rels = app.bundle.rilevamenti;
+        const anom = rels.find((r) => (r.anomalie_traccia || 0) > 10 && hasPrediction(r))
+          || rels.find(hasPrediction);
+        if (!anom) {
+          stopPlay();
+          const fallback = rels.find((r) => (r.anomalie_traccia || 0) > 10) || rels.find((r) => r.track_index != null);
+          if (fallback) { selectDetection(fallback.detect_id, true); switchTab("charts"); }
+          tourNotice("in questo dataset nessun rilevamento ha previsioni VRNN salvate: si vedono punteggi e anomalie, ma non la previsione animata.");
+          return;
+        }
         if (anom) {
           selectDetection(anom.detect_id, true);
           switchTab("charts");
@@ -1271,6 +1312,11 @@
         setFilter("all");
         const clean = app.bundle.rilevamenti.find((r) => r.detect_id === "S1A_DK_009")
           || app.bundle.rilevamenti.find((r) => r.track_index != null && app.bundle.marcs.tracce[r.track_index].scenari.giri_lenti);
+        if (!clean) {
+          stopPlay();
+          tourNotice("in questo dataset non ci sono tracce con anomalie inserite di prova (servono le tracce di validazione del visore).");
+          return;
+        }
         if (clean) {
           selectDetection(clean.detect_id, false);
           switchTab("detail");
