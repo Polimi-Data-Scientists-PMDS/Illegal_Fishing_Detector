@@ -1,30 +1,38 @@
-# Demo UI Unificata — SAR Sentinel-1 × AIS Matching × MARCS
+# Demo UI: Sentinel-1 SAR × AIS matching × AIS model
 
-Interfaccia web **100% statica** per la presentazione del 2 dicembre 2026: mostra su un'unica mappa i rilevamenti SAR (con filtro **Infrastrutture fisse vs Navi**), lo **spostamento Doppler SAR↔AIS**, le candidate **Dark Vessels (`senza_ais`)** e, cliccando su una nave abbinata, l'analisi comportamentale **MARCS VRNN** (traccia, ventaglio di previsione, test anomalie e grafici ELBO/orizzonte/errore).
+A fully static web page, built for the presentation of 2 December 2026. It shows on a single map the SAR detections (with a filter for fixed structures and ships), the SAR ↔ AIS Doppler shift and the candidate dark vessels (`senza_ais`). Clicking a matched ship opens the analysis of the VRNN model: track, prediction fan, anomaly tests and charts (ELBO, score by horizon, prediction error).
 
-## Perché è statica (zero backend live)
-- **Deploy immediato su Cloudflare Pages** (imposta *Build output directory* = `demo_ui`, nessun comando di build necessario) o GitHub Pages.
-- **Zero carico sul server Oracle** durante la presentazione e zero rischi di crash dal vivo.
-- **Funziona anche in locale** (sia con `python -m http.server` sia con doppio clic su `demo_ui/index.html` grazie al fallback `data/demo_bundle.js`).
-- **Importazione CSV nel browser:** dal pulsante **↑ Carica CSV** chiunque nel team può trascinare gli export di `matching/` (`abbinamenti.csv` / `anomalie_rilevamenti.csv`, `anomalie_punti.csv`) e PostGIS (`stable_infrastructure.csv`) per visualizzarli subito ed esportare il nuovo `demo_bundle.json`.
+## Why it is static
 
-## Preparare il bundle dati da terminale
+- **Easy to deploy** on Cloudflare Pages (set *Build output directory* to `demo_ui`, no build command needed) or GitHub Pages.
+- **No load on the Oracle server** during a presentation, and nothing that can crash live.
+- **Works locally**, both with `python -m http.server` and with a double click on `demo_ui/index.html`, thanks to the `data/demo_bundle.js` fallback.
+- **CSV import in the browser.** With the **↑ Carica CSV** button, anyone on the team can drop the exports of `matching/` (`abbinamenti.csv` / `anomalie_rilevamenti.csv`, `anomalie_punti.csv`) and PostGIS (`stable_infrastructure.csv`) to see them right away and export a new `demo_bundle.json`.
 
-Richiede solo Python 3.10+ (nessuna dipendenza esterna).
+The map (Leaflet and the map tiles) is loaded online, so the page needs an internet connection.
 
-### 1. Modalità demo (20 tracce reali MARCS + scena SAR Danimarca)
+## Building the data bundle from the terminal
+
+Requires only Python 3.10+ (no external dependencies). The script writes both `demo_bundle.json` (for a web server) and `demo_bundle.js` (for opening the page with a double click).
+
+### 1. Demo mode (20 real AIS tracks + a Danish SAR scene)
+
 ```bash
 python demo_ui/prepara_dati_demo.py \
     --demo-da-visore visore/visore_inferenza.html \
     --out demo_ui/data/demo_bundle.json
 ```
 
-### 2. Con i dati reali di Oracle PostGIS + `matching/` (Pietro & Tito)
-Esporta da PostGIS:
+### 2. With real data from Oracle PostGIS and `matching/`
+
+Export the fixed structures from PostGIS:
+
 ```sql
 \copy (SELECT infra_id, region, n_windows, ST_X(geom) AS lon, ST_Y(geom) AS lat FROM stable_infrastructure WHERE region = 'denmark') TO 'stable_infrastructure.csv' CSV HEADER;
 ```
-Poi genera il bundle definitivo per la demo:
+
+Then build the bundle for the demo:
+
 ```bash
 python demo_ui/prepara_dati_demo.py \
     --abbinamenti matching/risultati/20250701/anomalie_rilevamenti.csv \
@@ -33,10 +41,13 @@ python demo_ui/prepara_dati_demo.py \
     --infrastrutture stable_infrastructure.csv \
     --out demo_ui/data/demo_bundle.json
 ```
-`previsioni_marcs.json` si crea con `matching/previsioni_rilevamenti.py` (vedi `matching/README.md`, punto 5): porta le previsioni VRNN vere sulle navi abbinate, così la riproduzione MARCS e le anomalie di prova del tour funzionano sui dati reali.
 
-## Anteprima in locale
+`previsioni_marcs.json` is created by `matching/previsioni_rilevamenti.py` (see [matching/README.md](../matching/README.md), step 5). It brings the real VRNN predictions onto the matched ships, so that the model replay and the test anomalies of the guided tour run on real data.
+
+## Local preview
+
 ```bash
 python -m http.server 8766 --directory demo_ui
 ```
-Apri `http://127.0.0.1:8766/`.
+
+Then open `http://127.0.0.1:8766/`.

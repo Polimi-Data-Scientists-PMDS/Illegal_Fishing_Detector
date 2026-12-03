@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PMDS · Illegal Fishing Detector — SAR × AIS × MARCS</title>
+  <title>PMDS · Illegal Fishing Detector — SAR × AIS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -33,7 +33,7 @@
     </div>
 
     <!-- INTERACTIVE PIPELINE FUNNEL KPIS -->
-    <nav class="kpi-strip" aria-label="Filtri pipeline SAR e MARCS">
+    <nav class="kpi-strip" aria-label="Filtri pipeline SAR e AIS">
       <button class="kpi-chip kpi-infra active" id="kpiInfra" title="Mostra/nascondi infrastrutture fisse filtrate da SAR">
         <span class="kpi-dot dot-infra"></span>
         <span class="kpi-label">Infrastrutture</span>
@@ -54,9 +54,9 @@
         <span class="kpi-label">Dark Vessels</span>
         <strong class="kpi-val" id="valDark">–</strong>
       </button>
-      <button class="kpi-chip kpi-anom" id="kpiAnom" data-filter="anomaly" title="Navi abbinate con anomalie comportamentali MARCS">
+      <button class="kpi-chip kpi-anom" id="kpiAnom" data-filter="anomaly" title="Navi abbinate con anomalie comportamentali rilevate dal modello">
         <span class="kpi-dot dot-anom"></span>
-        <span class="kpi-label">Anomalie MARCS</span>
+        <span class="kpi-label">Anomalie AIS</span>
         <strong class="kpi-val" id="valAnom">–</strong>
       </button>
     </nav>
@@ -124,7 +124,7 @@
         <div class="story-head">
           <div class="story-head-left">
             <span class="story-step" id="storyStep">Tappa 1 / 5</span>
-            <span class="live-badge hidden" id="storyLiveBadge"><span class="live-dot"></span>MARCS live</span>
+            <span class="live-badge hidden" id="storyLiveBadge"><span class="live-dot"></span>Modello live</span>
           </div>
           <button class="icon-close" id="storyClose" aria-label="Chiudi tour">✕</button>
         </div>
@@ -146,14 +146,14 @@
             <div class="legend-title">Rilevamenti SAR & Matching</div>
             <div><span class="swatch sw-infra"></span>Infrastruttura fissa (filtrata)</div>
             <div><span class="swatch sw-dark"></span>Dark Vessel (<code>senza_ais</code>)</div>
-            <div><span class="swatch sw-anom"></span>Abbinata con anomalia MARCS</div>
+            <div><span class="swatch sw-anom"></span>Abbinata con anomalia AIS</div>
             <div><span class="swatch sw-ok"></span>Abbinata AIS normale</div>
             <div><span class="swatch sw-amb"></span>Abbinamento ambiguo</div>
             <div><span class="swatch sw-cont"></span>Contesa (possibile eco SAR)</div>
             <div><span class="swatch-line sw-doppler"></span>Spostamento Doppler SAR↔AIS</div>
           </div>
           <div class="legend-group">
-            <div class="legend-title">Tracce & Previsioni MARCS</div>
+            <div class="legend-title">Tracce & Previsioni del modello</div>
             <div><span class="swatch-line sw-true"></span>Strada vera (2 h dopo)</div>
             <div><span class="swatch-line sw-model"></span>Previsione VRNN (centrale)</div>
             <div><span class="swatch-line sw-fan"></span>Ventaglio traiettorie possibili</div>
@@ -163,11 +163,11 @@
         </div>
       </div>
 
-      <!-- FLOATING PLAYBACK DOCK (ACTIVE WHEN MATCHED MARCS TRACK IS SELECTED) -->
+      <!-- FLOATING PLAYBACK DOCK (ACTIVE WHEN MATCHED MODEL TRACK IS SELECTED) -->
       <div class="playback-dock hidden" id="playbackDock">
         <div class="playback-top">
           <div class="playback-btns">
-            <button class="btn btn-sm btn-accent" id="playBtn" title="Avvia/Ferma MARCS (Spazio o frecce ← →)">▶ Avvia MARCS</button>
+            <button class="btn btn-sm btn-accent" id="playBtn" title="Avvia/Ferma il modello (Spazio o frecce ← →)">▶ Avvia il modello</button>
             <button class="btn btn-sm btn-icon" id="prevPtBtn" title="Passo indietro (←)">‹</button>
             <button class="btn btn-sm btn-icon" id="nextPtBtn" title="Passo avanti (→)">›</button>
             <button class="btn btn-sm speed-btn" id="speedBtn" title="Velocità riproduzione">1×</button>
@@ -183,7 +183,7 @@
             <label class="inline-opt"><input type="checkbox" id="followChk"><span>Segui</span></label>
           </div>
         </div>
-        <input type="range" id="timeSlider" min="0" max="0" value="0" aria-label="Cursore temporale previsione MARCS">
+        <input type="range" id="timeSlider" min="0" max="0" value="0" aria-label="Cursore temporale previsione del modello">
       </div>
     </main>
 
@@ -191,14 +191,14 @@
     <aside class="sidebar-right" id="sidebarRight">
       <div class="inspector-tabs" role="tablist">
         <button class="tab-btn active" data-tab="detail" role="tab">Dettaglio</button>
-        <button class="tab-btn" data-tab="charts" role="tab">Grafici MARCS</button>
+        <button class="tab-btn" data-tab="charts" role="tab">Grafici modello</button>
         <button class="tab-btn" data-tab="benchmark" role="tab">Benchmark</button>
       </div>
 
       <div class="tab-pane active" id="tabDetail"></div>
       <div class="tab-pane" id="tabCharts">
         <div class="charts-empty hidden" id="chartsEmpty">
-          Seleziona una nave <strong>abbinata all'AIS</strong> per ispezionare i grafici ELBO, punteggio a orizzonte ed errore di previsione di MARCS.
+          Seleziona una nave <strong>abbinata all'AIS</strong> per ispezionare i grafici ELBO, punteggio a orizzonte ed errore di previsione del modello.
         </div>
         <div id="chartsWrap">
           <div class="chart-card">
@@ -218,7 +218,7 @@
           <div class="chart-card">
             <div class="chart-head">
               <h3>Errore previsione a 1 ora</h3>
-              <span class="chart-sub">MARCS VRNN (blu) vs regola "va dritta" (arancio)</span>
+              <span class="chart-sub">Modello VRNN (blu) vs regola "va dritta" (arancio)</span>
             </div>
             <svg class="chart-svg" id="svgErr" height="135"></svg>
           </div>
@@ -232,7 +232,7 @@
   <div class="modal-backdrop hidden" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
     <div class="modal-card">
       <div class="modal-head">
-        <h2 id="importTitle">Carica CSV reali (Oracle SAR + matching/ + MARCS)</h2>
+        <h2 id="importTitle">Carica CSV reali (Oracle SAR + matching/ + modello AIS)</h2>
         <button class="icon-close" id="importClose" aria-label="Chiudi">✕</button>
       </div>
       <p class="modal-desc">
@@ -246,7 +246,7 @@
           <input type="file" id="fileAbbinamenti" accept=".csv,.txt">
         </label>
         <label class="file-drop">
-          <span class="file-label">2. Tracce MARCS punto per punto (opzionale)</span>
+          <span class="file-label">2. Tracce del modello punto per punto (opzionale)</span>
           <span class="file-hint"><code>anomalie_punti.csv</code> da <code>anomalie_rilevamenti.py</code></span>
           <input type="file" id="filePunti" accept=".csv,.txt">
         </label>

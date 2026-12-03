@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PMDS · Illegal Fishing Detector — Unified SAR + AIS Matching + MARCS UI
+   PMDS · Illegal Fishing Detector — Unified SAR + AIS Matching UI
    Pure static app (Cloudflare Pages / local HTTP / file:// fallback)
    ========================================================================== */
 
@@ -293,7 +293,7 @@
     const day = (rels.find((r) => r.tempo_scena) || {}).tempo_scena;
     $("modePill").textContent = b.meta.modalita === "reale"
       ? `Dati reali · Danimarca${day ? ` · ${String(day).slice(0, 10)}` : ""}`
-      : "Scena Demo SAR + 20 Tracce MARCS Reali";
+      : "Scena Demo SAR + 20 Tracce AIS Reali";
     $("valInfra").textContent = nInfra;
     $("valVessels").textContent = rels.length;
     $("valMatched").textContent = nMatched;
@@ -421,7 +421,7 @@
           .bindTooltip(
             `<b>${shortLabel(det)}</b> · ${det.stato.toUpperCase()}` +
             (det.mmsi ? `<br>MMSI ${det.mmsi} (${flagFromMmsi(det.mmsi)})` : "") +
-            (det.anomalie_traccia ? `<br><b style="color:#f59e0b">${det.anomalie_traccia} punti anomali MARCS</b>` : "")
+            (det.anomalie_traccia ? `<br><b style="color:#f59e0b">${det.anomalie_traccia} punti anomali</b>` : "")
           )
           .on("click", () => selectDetection(det.detect_id, true))
           .addTo(gSar);
@@ -429,7 +429,7 @@
     });
   }
 
-  // ---------- RENDER ACTIVE MARCS TRACK & PREDICTION ----------
+  // ---------- RENDER ACTIVE MODEL TRACK & PREDICTION ----------
   function renderActiveTrack(fitTrack) {
     gActiveTrack.clearLayers();
     gPrev.clearLayers();
@@ -461,7 +461,7 @@
       { color: cssVar("--text-muted"), weight: 2.2, opacity: 0.75 }
     ).addTo(gActiveTrack);
 
-    // Track points colored by MARCS state
+    // Track points colored by model state
     for (let i = 0; i < sc.lat.length; i++) {
       const c = m.stato[i] || "-";
       const highlight = ANOM_CHARS.has(c) || c === "s" || c === "b";
@@ -580,7 +580,7 @@
     const cen = [[la0, lo0]];
     for (let q = 0; q < N; q++) cen.push([la0 + P.pla[k * N + q] / S, lo0 + P.plo[k * N + q] / S]);
     L.polyline(cen, { color: cssVar("--line-model"), weight: 3.5 })
-      .bindTooltip("Previsione MARCS (traiettoria centrale)")
+      .bindTooltip("Previsione del modello (traiettoria centrale)")
       .addTo(gPrev);
 
     // Baseline straight-line rule
@@ -686,7 +686,7 @@
     const det = currentDet();
     const el = $("tabDetail");
     if (!det) {
-      el.innerHTML = `<div class="charts-empty">Seleziona un rilevamento SAR dalla lista o dalla mappa per ispezionare il matching e le tracce MARCS.</div>`;
+      el.innerHTML = `<div class="charts-empty">Seleziona un rilevamento SAR dalla lista o dalla mappa per ispezionare il matching e le tracce AIS.</div>`;
       return;
     }
 
@@ -697,7 +697,7 @@
     let badge = `<span class="badge badge-ok">Abbinata AIS</span>`;
     let verdictClass = "v-ok";
     let verdictTitle = "Comportamento regolare";
-    let verdictBody = `Rilevamento SAR abbinato a MMSI ${det.mmsi} entro la tolleranza Doppler (${kmFmt(det.distanza_m)} su ${kmFmt(det.tolleranza_m)}). Nessuna anomalia rilevata da MARCS sulla traccia reale.`;
+    let verdictBody = `Rilevamento SAR abbinato a MMSI ${det.mmsi} entro la tolleranza Doppler (${kmFmt(det.distanza_m)} su ${kmFmt(det.tolleranza_m)}). Nessuna anomalia rilevata dal modello sulla traccia reale.`;
 
     if (det.stato === "senza_ais") {
       badge = `<span class="badge badge-dark">Dark Vessel</span>`;
@@ -710,9 +710,9 @@
       verdictTitle = "Possibile doppione / ambiguità SAR";
       verdictBody = `La nave AIS compatibile (MMSI ${det.secondo_mmsi || "–"}) è già stata abbinata a un altro rilevamento SAR più vicino. Tipico di eco radar o ambiguità in azimut.`;
     } else if ((det.anomalie_traccia || 0) > 0) {
-      badge = `<span class="badge badge-anom">Anomalia MARCS</span>`;
+      badge = `<span class="badge badge-anom">Anomalia AIS</span>`;
       verdictClass = "v-anom";
-      verdictTitle = `Segnalazione MARCS: ${det.anomalie_traccia} punti anomali`;
+      verdictTitle = `Segnalazione del modello: ${det.anomalie_traccia} punti anomali`;
       verdictBody = `Abbinata a MMSI ${det.mmsi} (${flagFromMmsi(det.mmsi)}). Il modello VRNN segnala deviazioni significative dal traffico locale${det.anomalie_vicino_passaggio ? ` (${det.anomalie_vicino_passaggio} entro ±1 h dal passaggio SAR)` : ""}.`;
     } else if (det.stato === "ambigua") {
       badge = `<span class="badge badge-amb">Ambigua</span>`;
@@ -749,7 +749,7 @@
       </div>
     `;
 
-    // MARCS section if track exists
+    // Model section if track exists
     if (tr && sc && m) {
       const n = sc.lat.length;
       const countSt = (chars) => [...m.stato].filter((c) => chars.includes(c)).length;
@@ -759,11 +759,11 @@
 
       const hasPred = Boolean(m.orig && m.orig.length);
       html += `
-        <div class="block-title"><span>Analisi MARCS (${TEST_NAMES[app.test] || app.test})</span><span class="mono">${tr.ore} h · ${n} pt</span></div>
+        <div class="block-title"><span>Analisi del modello (${TEST_NAMES[app.test] || app.test})</span><span class="mono">${tr.ore} h · ${n} pt</span></div>
         ${hasPred ? `
         <div class="marcs-run-bar">
-          <span id="detailPlayLabel">${app.playTimer ? "MARCS in esecuzione sulla traccia…" : "Simulazione previsione VRNN & anomalie"}</span>
-          <button class="btn btn-sm btn-accent" id="detailPlayBtn">${app.playTimer ? "❚❚ Ferma MARCS" : "▶ Avvia MARCS"}</button>
+          <span id="detailPlayLabel">${app.playTimer ? "Modello in esecuzione sulla traccia…" : "Simulazione previsione VRNN & anomalie"}</span>
+          <button class="btn btn-sm btn-accent" id="detailPlayBtn">${app.playTimer ? "❚❚ Ferma il modello" : "▶ Avvia il modello"}</button>
         </div>` : ""}
         <div class="metrics-grid">
           <div class="metric-cell"><div class="metric-k">Punti anomali</div><div class="metric-v" style="color:${nAnom ? "var(--warn)" : "var(--ok)"}">${nAnom} / ${n}</div></div>
@@ -800,13 +800,13 @@
           <div class="block-title"><span>Previsione dal punto ${r}</span><span style="color:${STATE_COLORS[m.stato[r]]}">${(STATE_NAMES[m.stato[r]] || "").split(" (")[0]}</span></div>
           <table class="err-table">
             <tr><th>Errore posizione</th><th>30 min</th><th>1 ora</th><th>2 ore</th></tr>
-            <tr><td style="color:var(--line-model);font-weight:600">MARCS VRNN</td>${cell(e[0], e[3])}${cell(e[1], e[4])}${cell(e[2], e[5])}</tr>
+            <tr><td style="color:var(--line-model);font-weight:600">Modello VRNN</td>${cell(e[0], e[3])}${cell(e[1], e[4])}${cell(e[2], e[5])}</tr>
             <tr><td style="color:var(--line-rule);font-weight:600">Va dritta</td>${cell(e[3], e[0])}${cell(e[4], e[1])}${cell(e[5], e[2])}</tr>
           </table>
 
-          <div class="block-title"><span>Mediana errore 1 h (traccia)</span><span class="block-pill">${winPct != null ? `MARCS meglio ${winPct}%` : ""}</span></div>
+          <div class="block-title"><span>Mediana errore 1 h (traccia)</span><span class="block-pill">${winPct != null ? `Modello meglio ${winPct}%` : ""}</span></div>
           <div class="bar-row">
-            <div class="bar-labels"><span>MARCS VRNN</span><strong class="mono">${kmFmt(e1m)}</strong></div>
+            <div class="bar-labels"><span>Modello VRNN</span><strong class="mono">${kmFmt(e1m)}</strong></div>
             <div class="bar-track"><div class="bar-fill" style="width:${Math.round(((e1m || 0) / maxMed) * 100)}%"></div></div>
           </div>
           <div class="bar-row">
@@ -830,7 +830,7 @@
     }
   }
 
-  // ---------- RENDER MARCS SVG CHARTS ----------
+  // ---------- RENDER MODEL SVG CHARTS ----------
   function svgEl(tag, attrs) {
     const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
@@ -977,7 +977,7 @@
     const errSub = $("svgErr").parentElement.querySelector(".chart-sub");
     errSub.textContent = $("svgErr").style.display === "none"
       ? "Non disponibile: per questa traccia non sono salvate previsioni VRNN."
-      : 'MARCS VRNN (blu) vs regola "va dritta" (arancio)';
+      : 'Modello VRNN (blu) vs regola "va dritta" (arancio)';
   }
 
   // ---------- RENDER BENCHMARK & PIPELINE TAB ----------
@@ -1008,7 +1008,7 @@
       </div>
 
       <div class="bench-card">
-        <h3>MARCS VRNN · Anomalie rilevate (4.000 test)</h3>
+        <h3>Modello VRNN · Anomalie rilevate (4.000 test)</h3>
         ${rows.map(([label, val]) => `
           <div class="bar-row">
             <div class="bar-labels"><span>${label}</span><strong class="mono">${(val * 100).toFixed(1)}%</strong></div>
@@ -1023,18 +1023,18 @@
       <div class="bench-card">
         <h3>Previsione traiettoria a 1 ora (59.023 finestre)</h3>
         <div class="bar-row">
-          <div class="bar-labels"><span>MARCS VRNN (base + tabella corrente)</span><strong class="mono">${kmFmt(bm.errore_1h_modello)}</strong></div>
+          <div class="bar-labels"><span>Modello VRNN (base + tabella corrente)</span><strong class="mono">${kmFmt(bm.errore_1h_modello)}</strong></div>
           <div class="bar-track"><div class="bar-fill" style="width:${Math.round((bm.errore_1h_modello / bm.errore_1h_regola) * 100)}%"></div></div>
         </div>
         <div class="bar-row">
           <div class="bar-labels"><span>Regola "va dritta" (baseline)</span><strong class="mono">${kmFmt(bm.errore_1h_regola)}</strong></div>
           <div class="bar-track"><div class="bar-fill fill-rule" style="width:100%"></div></div>
         </div>
-        <div class="detail-sub">A 1 ora MARCS batte la baseline nel <b>${Math.round(bm.meglio_1h * 100)}%</b> delle finestre (90° pct: ${kmFmt(bm.errore_1h_p90_modello)} vs ${kmFmt(bm.errore_1h_p90_regola)}).</div>
+        <div class="detail-sub">A 1 ora il modello batte la baseline nel <b>${Math.round(bm.meglio_1h * 100)}%</b> delle finestre (90° pct: ${kmFmt(bm.errore_1h_p90_modello)} vs ${kmFmt(bm.errore_1h_p90_regola)}).</div>
       </div>
 
       <div class="disclaimer-box">
-        <strong>Nota metodologica:</strong> sia un rilevamento <code>senza_ais</code> sia un'anomalia MARCS sono segnali di <b>triage operativo</b> per prioritizzare il lavoro degli analisti, non una prova automatica di pesca illegale.
+        <strong>Nota metodologica:</strong> sia un rilevamento <code>senza_ais</code> sia un'anomalia del modello sono segnali di <b>triage operativo</b> per prioritizzare il lavoro degli analisti, non una prova automatica di pesca illegale.
       </div>
     `;
   }
@@ -1042,16 +1042,16 @@
   // ---------- SELECTION & PLAYBACK ----------
   function syncPlayUi() {
     const running = Boolean(app.playTimer);
-    $("playBtn").textContent = running ? "❚❚ Ferma" : "▶ Avvia MARCS";
+    $("playBtn").textContent = running ? "❚❚ Ferma" : "▶ Avvia il modello";
     $("dockLiveBadge").classList.toggle("hidden", !running);
     $("storyLiveBadge").classList.toggle("hidden", !(running && app.tourStep >= 0));
     const detailBtn = $("detailPlayBtn");
-    if (detailBtn) detailBtn.textContent = running ? "❚❚ Ferma MARCS" : "▶ Avvia MARCS";
+    if (detailBtn) detailBtn.textContent = running ? "❚❚ Ferma il modello" : "▶ Avvia il modello";
     const detailLabel = $("detailPlayLabel");
-    if (detailLabel) detailLabel.textContent = running ? "MARCS in esecuzione sulla traccia…" : "Simulazione previsione VRNN & anomalie";
+    if (detailLabel) detailLabel.textContent = running ? "Modello in esecuzione sulla traccia…" : "Simulazione previsione VRNN & anomalie";
     const tourPlayBtn = document.querySelector("#storyActions [data-role='tour-play']");
     if (tourPlayBtn) {
-      tourPlayBtn.textContent = running ? "❚❚ Metti in pausa MARCS" : "▶ Avvia MARCS";
+      tourPlayBtn.textContent = running ? "❚❚ Metti in pausa il modello" : "▶ Avvia il modello";
       tourPlayBtn.classList.toggle("active", running);
     }
   }
@@ -1271,8 +1271,8 @@
       },
     },
     {
-      title: "4. MARCS live su rotta reale (avvio automatico)",
-      body: "Sulle navi abbinate parte MARCS: il modello VRNN avanza automaticamente sulla traccia reale mostrando la previsione (blu + ventaglio) rispetto alla baseline 'va dritta' (arancio), sincronizzato con i punteggi ELBO e fuori-rotta nei grafici a destra.",
+      title: "4. Modello live su rotta reale (avvio automatico)",
+      body: "Sulle navi abbinate parte il modello VRNN, che avanza automaticamente sulla traccia reale mostrando la previsione (blu + ventaglio) rispetto alla baseline 'va dritta' (arancio), sincronizzato con i punteggi ELBO e fuori-rotta nei grafici a destra.",
       action: () => {
         setFilter("anomaly");
         const rels = app.bundle.rilevamenti;
@@ -1292,7 +1292,7 @@
         }
         renderStoryActions([
           {
-            label: "❚❚ Metti in pausa MARCS",
+            label: "❚❚ Metti in pausa il modello",
             role: "tour-play",
             active: true,
             onClick: () => togglePlay({ loop: true }),
@@ -1306,8 +1306,8 @@
       },
     },
     {
-      title: "5. Stress-test MARCS: anomalia iniettata live",
-      body: "Su una rotta reale pulita iniettiamo un comportamento sospetto ('Giri lenti', raggio 500 m a 3 nodi). MARCS parte automaticamente da subito prima dell'anomalia: guarda la nave divergere dalla previsione blu e far scattare l'allarme in tempo reale!",
+      title: "5. Stress-test del modello: anomalia iniettata live",
+      body: "Su una rotta reale pulita iniettiamo un comportamento sospetto ('Giri lenti', raggio 500 m a 3 nodi). Il modello parte automaticamente da subito prima dell'anomalia: guarda la nave divergere dalla previsione blu e far scattare l'allarme in tempo reale!",
       action: () => {
         setFilter("all");
         const clean = app.bundle.rilevamenti.find((r) => r.detect_id === "S1A_DK_009")
@@ -1341,7 +1341,7 @@
           { label: "Giri lenti", role: "test-giri_lenti", active: true, onClick: () => switchTest("giri_lenti") },
           { label: "Salto 3 km", role: "test-salto", onClick: () => switchTest("salto") },
           { label: "Velocità +10 kn", role: "test-velocita_incoerente", onClick: () => switchTest("velocita_incoerente") },
-          { label: "❚❚ Metti in pausa MARCS", role: "tour-play", active: true, onClick: () => togglePlay({ loop: true }) },
+          { label: "❚❚ Metti in pausa il modello", role: "tour-play", active: true, onClick: () => togglePlay({ loop: true }) },
         ]);
         syncPlayUi();
       },
@@ -1578,7 +1578,7 @@
     };
 
     loadBundle(newBundle);
-    status.textContent = `Caricati ${rilevamenti.length} rilevamenti SAR, ${infrastrutture.length} infrastrutture, ${tracce.length} tracce MARCS.`;
+    status.textContent = `Caricati ${rilevamenti.length} rilevamenti SAR, ${infrastrutture.length} infrastrutture, ${tracce.length} tracce AIS.`;
     $("importModal").classList.add("hidden");
   }
 
@@ -1729,7 +1729,7 @@
     renderTriageList();
     fitOverview();
 
-    // Auto-select the highest-priority matched vessel with MARCS anomaly (or first detection)
+    // Auto-select the highest-priority matched vessel with model anomaly (or first detection)
     const firstInteresting =
       bundle.rilevamenti.find((r) => (r.anomalie_traccia || 0) > 10) ||
       bundle.rilevamenti.find((r) => r.stato === "senza_ais") ||

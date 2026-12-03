@@ -1,6 +1,6 @@
-# MARCS — documentazione
+# Modello AIS — documentazione
 
-MARCS rileva anomalie nelle tracce AIS delle navi. Un modello generativo (VRNN, Variational Recurrent Neural Network) impara come si muovono normalmente le navi; un rilevatore usa il modello per dare un punteggio a ogni punto di una traccia e segnala i punti che il modello non si aspettava.
+Il modello AIS rileva anomalie nelle tracce AIS delle navi. Un modello generativo (VRNN, Variational Recurrent Neural Network) impara come si muovono normalmente le navi; un rilevatore usa il modello per dare un punteggio a ogni punto di una traccia e segnala i punti che il modello non si aspettava.
 
 Per l'installazione e i comandi principali: [README.md](README.md).
 
